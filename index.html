@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>Runova Microcrédito EI</title>
+  <style>
+    :root{--primary:#0f4c81;--primary-dark:#093256;--accent:#16a34a;--danger:#dc2626;--warning:#d97706;--bg:#f1f5f9;--card:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0}
+    *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,sans-serif}
+    body{background:var(--bg);color:var(--text)}
+    .hidden{display:none!important}
+    #login{position:fixed;inset:0;background:linear-gradient(135deg,var(--primary-dark),var(--primary));display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+    .login-box{width:100%;max-width:390px;background:#fff;padding:32px;border-radius:12px;box-shadow:0 20px 40px #0004}
+    .login-box h1{color:var(--primary);text-align:center;font-size:22px}
+    .login-box p{text-align:center;color:var(--muted);font-size:13px;margin:6px 0 22px}
+    .app{min-height:100vh;display:flex}
+    .sidebar{width:250px;background:var(--primary-dark);color:#fff;position:fixed;inset:0 auto 0 0;padding:18px 12px;display:flex;flex-direction:column}
+    .brand{padding:8px 10px 18px;border-bottom:1px solid #ffffff1a}
+    .brand strong{display:block;font-size:18px}.brand small{color:#93c5fd}
+    nav{padding:12px 0;flex:1}
+    .nav-btn{width:100%;border:0;border-left:3px solid transparent;background:none;color:#cbd5e1;padding:11px 12px;text-align:left;cursor:pointer;border-radius:5px;font-size:14px;margin:2px 0}
+    .nav-btn:hover,.nav-btn.active{background:#ffffff18;color:#fff;border-left-color:#38bdf8}
+    .sidebar-footer{border-top:1px solid #ffffff1a;padding:12px 6px 0;font-size:12px;color:#cbd5e1}
+    main{margin-left:250px;flex:1;min-width:0}
+    header{height:68px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+    header h2{font-size:18px;color:var(--primary-dark)}
+    .content{padding:22px;max-width:1400px}
+    .section{display:none}.section.active{display:block}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+    .kpi{background:#fff;border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:9px;padding:16px}
+    .kpi.green{border-left-color:var(--accent)}.kpi.red{border-left-color:var(--danger)}.kpi.amber{border-left-color:var(--warning)}
+    .kpi span{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}.kpi strong{display:block;font-size:21px;margin-top:7px}
+    .card{background:#fff;border:1px solid var(--border);border-radius:9px;padding:18px;margin-bottom:18px}
+    .card h3{color:var(--primary-dark);font-size:16px;margin-bottom:14px;padding-bottom:9px;border-bottom:1px solid var(--border)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+    .field{display:flex;flex-direction:column;gap:5px}.field label{font-size:12px;font-weight:700;color:#475569}
+    input,select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:14px}
+    input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
+    input[readonly]{background:#f8fafc}
+    .btn{border:0;border-radius:6px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px}
+    .btn-primary{background:var(--primary);color:#fff}.btn-success{background:var(--accent);color:#fff}.btn-danger{background:var(--danger);color:#fff}.btn-sm{padding:5px 9px;font-size:12px}.btn-light{background:#eef2f7;color:#334155}
+    .alert{display:none;padding:9px 12px;border-radius:6px;margin-bottom:12px;font-size:13px;font-weight:600}.alert.error{background:#fee2e2;color:#991b1b}.alert.success{background:#dcfce7;color:#166534}
+    .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left}th{background:#f8fafc;color:#475569}.right{text-align:right}
+    .badge{padding:3px 8px;border-radius:12px;font-size:11px;font-weight:700}.active{background:#dcfce7;color:#166534}.late{background:#fee2e2;color:#991b1b}.paid{background:#dbeafe;color:#1e40e8}.in{background:#dcfce7;color:#166534}.out{background:#fee2e2;color:#991b1b}
+    .preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:12px;margin:12px 0;font-size:13px}
+    .preview strong{display:block;color:var(--primary)}
+    .permissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px}
+    .permissions label{display:flex;align-items:center;gap:7px;font-size:13px}.permissions input{width:auto}
+    .modal-backdrop{display:none;position:fixed;inset:0;background:#0f172a99;z-index:1000;align-items:center;justify-content:center;padding:18px}
+    .modal-backdrop.open{display:flex}.modal-box{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#fff;border-radius:10px;padding:20px;box-shadow:0 20px 40px #0004}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px}.modal-header h3{color:var(--primary)}
+    .document-preview{display:none;border:1px solid #94a3b8;background:#fff;border-radius:8px;padding:28px;margin-top:16px;line-height:1.6}
+    .document-preview.open{display:block}.document-head{text-align:center;border-bottom:2px solid var(--primary);padding-bottom:12px;margin-bottom:16px}
+    .signature-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:50px;text-align:center}.signature-grid div{border-top:1px solid #334155;padding-top:6px}
+    .report-heading{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--primary)}
+    .report-heading{display:flex;flex-direction:column}
+    .bm-logo{order:-1;display:block;width:58px;height:58px;object-fit:contain;margin:0 auto 8px}
+    .report-heading h3{margin:0 0 5px;color:var(--primary-dark)}
+    .report-heading p{font-size:12px;color:var(--muted);margin:2px 0}
+    .welcome-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#0f4c81,#2563eb);color:#fff;border-radius:9px;padding:16px 18px;margin-bottom:18px;box-shadow:0 3px 10px #0f4c8126}
+    .welcome-banner strong{display:block;font-size:17px}.welcome-banner span{font-size:13px;opacity:.9}.welcome-banner button{border:0;border-radius:50%;background:#ffffff24;color:#fff;width:30px;height:30px;cursor:pointer;font-size:16px}
+    @media print{
+      @page{size:A4;margin:15mm}
+      html,body{width:100%;height:auto;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body *{visibility:hidden!important}
+      #app,main,.content,.section.active,.document-preview.open,.document-preview.open *{visibility:visible!important}
+      #app{display:block!important}.sidebar,header,.nav-btn,.card,.no-print{display:none!important}main{margin:0!important}.content{padding:0!important}.section{display:none!important}.section.active{display:block!important}
+      .document-preview.open{display:block!important;position:static!important;width:100%!important;border:0!important;margin:0!important;padding:0!important;box-shadow:none!important}
+    }
+    @media(max-width:820px){.sidebar{position:relative;width:100%;height:auto}.app{display:block}main{margin-left:0}.nav-btn{display:inline-block;width:auto}.sidebar{padding:10px}.brand{display:none}.sidebar-footer{display:none}}
+  </style>
+</head>
+<body>
+  <div id="login">
+    <div class="login-box">
+      <h1>Runova Microcrédito EI</h1><p>Sistema de Gestão Financeira</p>
+      <div id="login-alert" class="alert error"></div>
+      <form id="login-form">
+        <div class="field" style="margin-bottom:12px"><label>Utilizador</label><input id="login-user" value="admin" required></div>
+        <div class="field" style="margin-bottom:18px"><label>Palavra-passe</label><input id="login-pass" type="password" value="1234" required></div>
+        <button class="btn btn-primary" style="width:100%">Entrar no Sistema</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app hidden" id="app">
+    <aside class="sidebar">
+      <div class="brand"><strong>RUNOVA EI</strong><small>Microcrédito &amp; Gestão</small></div>
+      <nav>
+        <button class="nav-btn active" data-sec="dashboard">📊 Painel Geral</button>
+        <button class="nav-btn" data-sec="clientes">👥 Clientes</button>
+        <button class="nav-btn" data-sec="creditos">💳 Conceder Crédito</button>
+        <button class="nav-btn" data-sec="pagamentos">💵 Pagamentos</button>
+        <button class="nav-btn" data-sec="caixa">🏦 Fluxo de Caixa</button>
+        <button class="nav-btn" data-sec="simulador">🧮 Simulador</button>
+        <button class="nav-btn" data-sec="relatorios">📑 Relatórios</button>
+        <button class="nav-btn" data-sec="utilizadores" id="users-menu">🔐 Utilizadores</button>
+        <button class="nav-btn" data-sec="configuracoes" id="config-menu">⚙️ Configurações</button>
+        <button class="nav-btn" data-sec="backup">💾 Backup &amp; Dados</button>
+      </nav>
+      <div class="sidebar-footer">Sessão: <b id="session-user">admin</b><br><button class="btn btn-danger btn-sm" id="logout" style="margin-top:8px;width:100%">Sair</button></div>
+    </aside>
+    <main>
+      <header><h2 id="page-title">Painel Geral</h2><span id="clock" style="color:var(--muted);font-size:13px"></span></header>
+      <div class="content">
+        <section id="dashboard" class="section active">
+          <div class="welcome-banner" id="welcome-banner">
+            <div><strong id="welcome-title">Bem-vindo ao Runova Microcrédito EI</strong><span id="welcome-message">Sessão iniciada com sucesso.</span></div>
+            <button type="button" id="close-welcome" title="Fechar">×</button>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><span>Clientes</span><strong id="kpi-clientes">0</strong></div>
+            <div class="kpi amber"><span>Carteira Activa</span><strong id="kpi-carteira">0,00 MT</strong></div>
+            <div class="kpi green"><span>Total Recebido</span><strong id="kpi-recebido">0,00 MT</strong></div>
+            <div class="kpi red"><span>Saldo em Caixa</span><strong id="kpi-caixa">0,00 MT</strong></div>
+          </div>
+          <div class="card"><h3>Últimos Créditos</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Cliente</th><th class="right">Capital</th><th class="right">Total</th><th class="right">Saldo</th><th>Estado</th></tr></thead><tbody id="dash-creditos"></tbody></table></div></div>
+        </section>
+
+        <section id="clientes" class="section">
+          <div class="card"><h3>Novo Cliente</h3><div id="client-alert" class="alert"></div>
+            <form id="client-form"><div class="grid">
+              <div class="field"><label>ID (automático)</label><input id="client-id" readonly></div>
+              <div class="field"><label>Nome Completo *</label><input id="client-name" required></div>
+              <div class="field"><label>Documento *</label><select id="client-doc-type"><option>BI</option><option>DIRE</option><option>Passaporte</option></select></div>
+              <div class="field"><label>Número do Documento *</label><input id="client-doc" required></div>
+              <div class="field"><label>NUIT *</label><input id="client-nuit" required></div>
+              <div class="field"><label>Telefone *</label><input id="client-phone" required></div>
+              <div class="field"><label>Endereço *</label><input id="client-address" required></div>
+              <div class="field"><label>Actividade *</label><input id="client-job" required></div>
+              <div class="field"><label>Pessoa Politicamente Exposta (PPE)</label><select id="client-ppe"><option>Não informado</option><option>Sim</option><option>Não</option></select></div>
+            </div><button class="btn btn-primary">Guardar Cliente</button></form>
+          </div>
+          <div class="card"><h3>Lista de Clientes (<span id="client-count">0</span>)</h3><div class="field" style="max-width:320px;margin-bottom:12px"><input id="client-search" placeholder="Pesquisar nome, ID, documento ou NUIT"></div><div class="table-wrap"><table><thead><tr><th>ID</th><th>Nome</th><th>Documento</th><th>NUIT</th><th>Telefone</th><th class="right">Dívida</th><th>Ação</th></tr></thead><tbody id="client-table"></tbody></table></div></div>
+        </section>
+
+        <section id="creditos" class="section">
+          <div class="card"><h3>Conceder Novo Crédito</h3><div id="credit-alert" class="alert"></div>
+            <form id="credit-form"><div class="grid">
+              <div class="field"><label>Cliente *</label><select id="credit-client" required></select></div>
+              <div class="field"><label>Montante (MT) *</label><input id="credit-value" type="number" min="100" step="0.01" value="10000" required></div>
+              <div class="field"><label>Taxa de Juro (%) *</label><input id="credit-interest" type="number" min="0" step="0.1" value="20" required></div>
+              <div class="field"><label>Taxa de Abertura (%) *</label><input id="credit-fee" type="number" min="0" step="0.1" value="5" required></div>
+              <div class="field"><label>Prestações *</label><input id="credit-installments" type="number" min="1" max="60" value="4" required></div>
+              <div class="field"><label>Periodicidade *</label><select id="credit-frequency"><option>Mensal</option><option>Quinzenal</option><option>Semanal</option><option>Diária</option></select></div>
+              <div class="field"><label>Finalidade do Crédito *</label><input id="credit-purpose" required placeholder="Finalidade do crédito"></div>
+              <div class="field"><label>Data do Desembolso *</label><input id="credit-date" type="date" required></div>
+              <div class="field"><label>Via *</label><select id="credit-channel"><option>Numerário</option><option>M-Pesa</option><option>e-Mola</option><option>Transferência Bancária</option></select></div>
+            </div>
+            <div class="preview"><div>Juros<strong id="preview-interest">0,00 MT</strong></div><div>Comissão<strong id="preview-fee">0,00 MT</strong></div><div>Total a Pagar<strong id="preview-total">0,00 MT</strong></div><div>Prestação<strong id="preview-installment">0,00 MT</strong></div></div>
+            <button class="btn btn-primary">Aprovar e Desembolsar</button></form>
+          </div>
+          <div class="card"><h3>Carteira de Créditos</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Cliente</th><th class="right">Capital</th><th class="right">Total</th><th class="right">Pago</th><th class="right">Saldo</th><th>Estado</th><th>Ação</th></tr></thead><tbody id="credit-table"></tbody></table></div></div>
+          <div id="credit-document" class="document-preview"></div>
+        </section>
+
+        <section id="pagamentos" class="section">
+          <div class="card"><h3>Registar Pagamento</h3><div id="payment-alert" class="alert"></div>
+            <form id="payment-form"><div class="grid">
+              <div class="field"><label>Contrato Activo *</label><select id="payment-credit" required></select></div>
+              <div class="field"><label>Valor Recebido (MT) *</label><input id="payment-value" type="number" min="0.01" step="0.01" required></div>
+              <div class="field"><label>Método *</label><select id="payment-method"><option>Numerário</option><option>M-Pesa</option><option>e-Mola</option><option>Transferência Bancária</option></select></div>
+              <div class="field"><label>Data *</label><input id="payment-date" type="date" required></div>
+            </div><button class="btn btn-success">Confirmar Recebimento</button></form>
+          </div>
+          <div class="card"><h3>Histórico de Pagamentos</h3><div class="table-wrap"><table><thead><tr><th>Recibo</th><th>Data</th><th>Contrato</th><th>Cliente</th><th>Método</th><th class="right">Valor</th><th>Ação</th></tr></thead><tbody id="payment-table"></tbody></table></div></div>
+          <div id="payment-document" class="document-preview"></div>
+        </section>
+
+        <section id="caixa" class="section">
+          <div class="card"><h3>Movimento Manual de Caixa</h3><form id="cash-form"><div class="grid">
+            <div class="field"><label>Tipo *</label><select id="cash-type"><option>Entrada</option><option>Saída</option></select></div>
+            <div class="field"><label>Descrição *</label><input id="cash-description" required></div>
+            <div class="field"><label>Valor (MT) *</label><input id="cash-value" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label>Data *</label><input id="cash-date" type="date" required></div>
+          </div><button class="btn btn-primary">Registar Movimento</button></form></div>
+          <div class="card"><h3>Extracto de Caixa — Saldo: <span id="cash-balance">0,00 MT</span></h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th class="right">Valor</th></tr></thead><tbody id="cash-table"></tbody></table></div></div>
+        </section>
+
+        <section id="simulador" class="section">
+          <div class="card"><h3>Simulador Rápido</h3><div class="grid">
+            <div class="field"><label>Montante (MT)</label><input id="sim-value" type="number" value="15000"></div>
+            <div class="field"><label>Juro (%)</label><input id="sim-interest" type="number" value="20"></div>
+            <div class="field"><label>Abertura (%)</label><input id="sim-fee" type="number" value="5"></div>
+            <div class="field"><label>Prestações</label><input id="sim-installments" type="number" min="1" value="4"></div>
+          </div><div class="preview"><div>Juros<strong id="sim-result-interest">0,00 MT</strong></div><div>Abertura<strong id="sim-result-fee">0,00 MT</strong></div><div>Total<strong id="sim-result-total">0,00 MT</strong></div><div>Prestação<strong id="sim-result-installment">0,00 MT</strong></div></div></div>
+        </section>
+
+        <section id="relatorios" class="section">
+          <div class="card"><h3>Relatórios Operacionais e Financeiros</h3>
+            <div class="grid">
+              <div class="field"><label>Data Inicial</label><input id="report-start" type="date"></div>
+              <div class="field"><label>Data Final</label><input id="report-end" type="date"></div>
+              <div class="field"><label>Estado</label><select id="report-status"><option value="todos">Todos</option><option value="Activo">Activos</option><option value="Liquidado">Liquidados</option></select></div>
+            </div>
+            <button class="btn btn-primary" id="report-run" type="button">Gerar Relatório</button>
+            <button class="btn btn-success" id="report-csv" type="button" style="margin-left:6px">Exportar CSV</button>
+            <button class="btn btn-success" id="report-xlsx" type="button" style="margin-left:6px">Baixar Excel (.xlsx)</button>
+            <button class="btn btn-light" id="report-print" type="button" style="margin-left:6px">Imprimir / Guardar PDF</button>
+            <p id="report-status-message" role="status" style="margin-top:10px;font-size:13px;color:var(--muted)"></p>
+            <p style="font-size:11px;color:var(--muted)">O atraso é calculado pelas prestações e periodicidade registadas. Se os dados necessários não existirem, o relatório indica “Não informado”.</p>
+          </div>
+          <div id="report-printable" class="bm-report">
+            <div class="report-heading">
+              <img class="bm-logo" src="data:image/jpeg;base64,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" alt="Logótipo do Banco de Moçambique">
+              <p class="bm-title">BANCO DE MOÇAMBIQUE</p>
+              <p class="bm-title">DEPARTAMENTO DE SUPERVISÃO PRUDENCIAL</p>
+              <p class="bm-title">REPORTE PERIÓDICO DE INFORMAÇÕES DE MICROFINANÇAS</p>
+              <p class="bm-subtitle">CARTEIRA DE CRÉDITO MENSAL 10</p>
+              <div class="bm-meta"><span id="report-period"></span><span id="report-date"></span></div>
+            </div>
+            <h4>1. Identificação da Instituição</h4>
+            <table class="bm-identification"><tbody id="report-identification"></tbody></table>
+            <h4>2. Carteira de Crédito</h4>
+            <div class="table-wrap"><table><thead><tr>
+              <th>Nº da Operação</th><th>Nome do Cliente</th><th>Data de Desembolso</th><th>Montante do Desembolso</th><th>Finalidade do Crédito</th><th>Valor da Prestação</th><th>Periodicidade dos Pagamentos</th><th>Prazo de Reembolso</th><th>Taxa de Juro</th><th>Crédito em Dívida</th><th>Crédito em Atraso</th><th>Dias em Atraso</th><th>PPEs</th>
+            </tr></thead><tbody id="report-table"></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="utilizadores" class="section">
+          <div class="card"><h3>Criar Utilizador</h3><div id="user-alert" class="alert"></div>
+            <form id="user-form">
+              <div class="grid">
+                <div class="field"><label>Nome Completo *</label><input id="user-name" required></div>
+                <div class="field"><label>Utilizador / Login *</label><input id="user-login" required></div>
+                <div class="field"><label>Palavra-passe *</label><input id="user-pass" type="password" required></div>
+                <div class="field"><label>Perfil *</label><select id="user-role"><option value="Operador">Operador</option><option value="Administrador">Administrador</option></select></div>
+              </div>
+              <div class="field" style="margin-bottom:12px"><label>Permissões de acesso</label><div class="permissions" id="user-permissions">
+                <label><input type="checkbox" value="dashboard" checked> Painel Geral</label>
+                <label><input type="checkbox" value="clientes" checked> Clientes</label>
+                <label><input type="checkbox" value="creditos" checked> Créditos</label>
+                <label><input type="checkbox" value="pagamentos" checked> Pagamentos</label>
+                <label><input type="checkbox" value="caixa"> Caixa</label>
+                <label><input type="checkbox" value="simulador" checked> Simulador</label>
+                <label><input type="checkbox" value="relatorios"> Relatórios</label>
+                <label><input type="checkbox" value="utilizadores"> Utilizadores</label>
+                <label><input type="checkbox" value="configuracoes"> Configurações</label>
+                <label><input type="checkbox" value="backup"> Backup</label>
+              </div></div>
+              <button class="btn btn-primary">Criar Utilizador</button>
+            </form>
+          </div>
+          <div class="card"><h3>Utilizadores Registados</h3><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Permissões</th><th>Ação</th></tr></thead><tbody id="user-table"></tbody></table></div></div>
+        </section>
+
+        <section id="configuracoes" class="section">
+          <div class="card"><h3>Dados da Empresa</h3><div id="config-alert" class="alert"></div>
+            <form id="config-form">
+              <div class="grid">
+                <div class="field"><label>Nome da Empresa *</label><input id="cfg-name" required></div>
+                <div class="field"><label>Nome Comercial</label><input id="cfg-trading-name"></div>
+                <div class="field"><label>NUIT *</label><input id="cfg-nuit" required></div>
+                <div class="field"><label>Telefone *</label><input id="cfg-phone" required></div>
+                <div class="field"><label>Email</label><input id="cfg-email" type="email"></div>
+                <div class="field"><label>Sede / Agência *</label><input id="cfg-agency" required></div>
+                <div class="field"><label>Endereço Completo *</label><input id="cfg-address" required></div>
+                <div class="field"><label>Província</label><input id="cfg-province"></div>
+                <div class="field"><label>Telemóvel</label><input id="cfg-mobile"></div>
+                <div class="field"><label>Fax</label><input id="cfg-fax"></div>
+                <div class="field"><label>Número de Trabalhadores</label><input id="cfg-workers" placeholder="Não informado"></div>
+                <div class="field"><label>Data de Início de Actividade</label><input id="cfg-start-date" type="date"></div>
+                <div class="field"><label>Responsável pela Gestão</label><input id="cfg-manager"></div>
+                <div class="field"><label>Instituições Representadas</label><input id="cfg-represented"></div>
+                <div class="field"><label>Moeda</label><input id="cfg-currency" value="MT" required></div>
+              </div>
+              <h3 style="margin-top:8px">Parâmetros Financeiros</h3>
+              <div class="grid">
+                <div class="field"><label>Juro Padrão (%)</label><input id="cfg-interest" type="number" min="0" step="0.1" required></div>
+                <div class="field"><label>Abertura Padrão (%)</label><input id="cfg-fee" type="number" min="0" step="0.1" required></div>
+                <div class="field"><label>Mora Diária (%)</label><input id="cfg-mora" type="number" min="0" step="0.01" required></div>
+                <div class="field"><label>Dias de Carência</label><input id="cfg-grace" type="number" min="0" step="1" required></div>
+              </div>
+              <h3 style="margin-top:8px">Textos dos Documentos</h3>
+              <div class="grid">
+                <div class="field"><label>Texto do Rodapé do Contrato</label><input id="cfg-contract-footer" placeholder="Ex.: Documento sujeito às normas internas da instituição"></div>
+                <div class="field"><label>Texto do Rodapé do Recibo</label><input id="cfg-receipt-footer" placeholder="Ex.: Obrigado pela sua confiança"></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Guardar Configurações</button>
+            </form>
+          </div>
+        </section>
+
+        <section id="backup" class="section">
+          <div class="card"><h3>Cópia de Segurança</h3><p style="font-size:13px;color:var(--muted);margin-bottom:14px">Exporte os dados regularmente ou restaure uma cópia anterior.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="export-json">Descarregar Backup</button><label class="btn btn-success" style="cursor:pointer">Restaurar Backup<input id="import-json" type="file" accept=".json" hidden></label><button class="btn btn-danger" id="reset-db">Limpar Todos os Dados</button></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="edit-user-modal">
+    <div class="modal-box">
+      <div class="modal-header"><h3>Editar Utilizador</h3><button type="button" class="btn btn-light btn-sm" id="close-edit-user">X</button></div>
+      <div id="edit-user-alert" class="alert"></div>
+      <form id="edit-user-form">
+        <input type="hidden" id="edit-user-original-login">
+        <div class="grid">
+          <div class="field"><label>Nome Completo *</label><input id="edit-user-name" required></div>
+          <div class="field"><label>Utilizador / Login *</label><input id="edit-user-login" required></div>
+          <div class="field"><label>Nova Palavra-passe *</label><input id="edit-user-pass" type="password" required></div>
+          <div class="field"><label>Perfil *</label><select id="edit-user-role"><option value="Operador">Operador</option><option value="Administrador">Administrador</option></select></div>
+        </div>
+        <div class="field" style="margin-bottom:14px"><label>Permissões de acesso</label><div class="permissions" id="edit-user-permissions">
+          <label><input type="checkbox" value="dashboard"> Painel Geral</label>
+          <label><input type="checkbox" value="clientes"> Clientes</label>
+          <label><input type="checkbox" value="creditos"> Créditos</label>
+          <label><input type="checkbox" value="pagamentos"> Pagamentos</label>
+          <label><input type="checkbox" value="caixa"> Caixa</label>
+          <label><input type="checkbox" value="simulador"> Simulador</label>
+          <label><input type="checkbox" value="relatorios"> Relatórios</label>
+          <label><input type="checkbox" value="utilizadores"> Utilizadores</label>
+          <label><input type="checkbox" value="configuracoes"> Configurações</label>
+          <label><input type="checkbox" value="backup"> Backup</label>
+        </div></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-light" id="cancel-edit-user">Cancelar</button><button type="submit" class="btn btn-primary">Guardar Alterações</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+  (()=>{
+    const KEY='runova_microcredito_db_final';
+    const allPermissions=['dashboard','clientes','creditos','pagamentos','caixa','simulador','relatorios','utilizadores','configuracoes','backup'];
+    const bmLogoDataUrl='data:image/jpeg;base64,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';
+    const defaultConfig={name:'Runova Microcrédito EI',tradingName:'Runova EI',nuit:'',phone:'',mobile:'',fax:'',email:'',agency:'Sede',address:'',province:'',workers:'',startDate:'',manager:'',representedInstitutions:'',currency:'MT',defaultInterest:20,defaultFee:5,mora:0,grace:0,contractFooter:'',receiptFooter:''};
+    const empty=()=>({config:{...defaultConfig},users:[{name:'Administrador Principal',login:'admin',pass:'1234',role:'Administrador',permissions:[...allPermissions]}],clientes:[],creditos:[],pagamentos:[],caixa:[]});
+    let db=load();
+    let currentUser=null;
+    window.reportCredits=[];
+    function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&typeof x==='object')return{config:{...defaultConfig,...(x.config||{})},users:x.users&&x.users.length?x.users:empty().users,clientes:x.clientes||[],creditos:x.creditos||[],pagamentos:x.pagamentos||[],caixa:x.caixa||[]};return empty()}catch(e){return empty()}}
+    function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+    function money(v){return Number(v||0).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(db.config&&db.config.currency?db.config.currency:'MT')}
+    function id(prefix,list){let n=Math.max(0,...list.map(x=>parseInt((x.id||'').replace(/\D/g,''),10)||0));return prefix+'-'+String(n+1).padStart(3,'0')}
+    function alert(el,msg,kind='error'){el.textContent=msg;el.className='alert '+kind;el.style.display='block';setTimeout(()=>el.style.display='none',4000)}
+    function today(){return new Date().toISOString().slice(0,10)}
+    function clock(){document.getElementById('clock').textContent=new Date().toLocaleString('pt-PT')};setInterval(clock,1000);clock();
+
+    document.getElementById('login-form').addEventListener('submit',e=>{
+      e.preventDefault();
+      let u=loginUserValue(),p=document.getElementById('login-pass').value.trim();
+      let found=db.users.find(x=>x.login.toLowerCase()===u&&x.pass===p);
+      if(found){currentUser=found;sessionStorage.setItem('runova_logged','1');sessionStorage.setItem('runova_user',found.login);showApp()}
+      else alert(document.getElementById('login-alert'),'Utilizador ou palavra-passe inválidos.');
+    });
+    function loginUserValue(){return document.getElementById('login-user').value.trim().toLowerCase()}
+    function showApp(){
+      if(!currentUser){let login=sessionStorage.getItem('runova_user');currentUser=db.users.find(x=>x.login===login)||db.users[0]}
+      document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');
+      document.getElementById('session-user').textContent=currentUser.login;
+      document.getElementById('welcome-title').textContent='Bem-vindo, '+currentUser.name+'!';
+      document.getElementById('welcome-message').textContent='Sessão iniciada como '+currentUser.role+'. Hoje é '+new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})+'.';
+      document.getElementById('welcome-banner').style.display='flex';
+      let perms=currentUser.permissions||[];
+      document.querySelectorAll('.nav-btn[data-sec]').forEach(b=>{
+        let restricted=b.dataset.sec==='utilizadores'||b.dataset.sec==='configuracoes';
+        b.style.display=(restricted?(currentUser.role==='Administrador'):perms.includes(b.dataset.sec))?'':'none';
+      });
+      render();
+      let first=document.querySelector('.nav-btn:not([style*="display: none"])');if(first)first.click();
+    }
+    if(sessionStorage.getItem('runova_logged')==='1')showApp();
+    document.getElementById('logout').onclick=()=>{sessionStorage.removeItem('runova_logged');sessionStorage.removeItem('runova_user');currentUser=null;document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden')};
+    document.getElementById('close-welcome').onclick=()=>{document.getElementById('welcome-banner').style.display='none'};
+
+    function renderConfig(){
+      let c=db.config||defaultConfig;
+      document.getElementById('cfg-name').value=c.name||'';
+      document.getElementById('cfg-trading-name').value=c.tradingName||'';
+      document.getElementById('cfg-nuit').value=c.nuit||'';
+      document.getElementById('cfg-phone').value=c.phone||'';
+      document.getElementById('cfg-email').value=c.email||'';
+      document.getElementById('cfg-agency').value=c.agency||'';
+      document.getElementById('cfg-address').value=c.address||'';
+      document.getElementById('cfg-province').value=c.province||'';
+      document.getElementById('cfg-mobile').value=c.mobile||'';
+      document.getElementById('cfg-fax').value=c.fax||'';
+      document.getElementById('cfg-workers').value=c.workers||'';
+      document.getElementById('cfg-start-date').value=c.startDate||'';
+      document.getElementById('cfg-manager').value=c.manager||'';
+      document.getElementById('cfg-represented').value=c.representedInstitutions||'';
+      document.getElementById('cfg-currency').value=c.currency||'MT';
+      document.getElementById('cfg-interest').value=c.defaultInterest;
+      document.getElementById('cfg-fee').value=c.defaultFee;
+      document.getElementById('cfg-mora').value=c.mora;
+      document.getElementById('cfg-grace').value=c.grace;
+      document.getElementById('cfg-contract-footer').value=c.contractFooter||'';
+      document.getElementById('cfg-receipt-footer').value=c.receiptFooter||'';
+      document.querySelector('.brand strong').textContent=c.tradingName||c.name;
+    }
+    document.getElementById('config-form').onsubmit=e=>{
+      e.preventDefault();
+      db.config={
+        name:document.getElementById('cfg-name').value.trim(),
+        tradingName:document.getElementById('cfg-trading-name').value.trim(),
+        nuit:document.getElementById('cfg-nuit').value.trim(),
+        phone:document.getElementById('cfg-phone').value.trim(),
+        email:document.getElementById('cfg-email').value.trim(),
+        agency:document.getElementById('cfg-agency').value.trim(),
+        address:document.getElementById('cfg-address').value.trim(),
+        province:document.getElementById('cfg-province').value.trim(),
+        mobile:document.getElementById('cfg-mobile').value.trim(),
+        fax:document.getElementById('cfg-fax').value.trim(),
+        workers:document.getElementById('cfg-workers').value.trim(),
+        startDate:document.getElementById('cfg-start-date').value,
+        manager:document.getElementById('cfg-manager').value.trim(),
+        representedInstitutions:document.getElementById('cfg-represented').value.trim(),
+        currency:document.getElementById('cfg-currency').value.trim()||'MT',
+        defaultInterest:+document.getElementById('cfg-interest').value||0,
+        defaultFee:+document.getElementById('cfg-fee').value||0,
+        mora:+document.getElementById('cfg-mora').value||0,
+        grace:+document.getElementById('cfg-grace').value||0,
+        contractFooter:document.getElementById('cfg-contract-footer').value.trim(),
+        receiptFooter:document.getElementById('cfg-receipt-footer').value.trim()
+      };
+      save();
+      alert(document.getElementById('config-alert'),'Configurações da empresa guardadas com sucesso.','success');
+    };
+
+    document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.sec).classList.add('active');document.getElementById('page-title').textContent=b.textContent.replace(/^.+?\s/,'')});
+
+    document.getElementById('client-form').onsubmit=e=>{e.preventDefault();let doc=document.getElementById('client-doc').value.trim(),nuit=document.getElementById('client-nuit').value.trim();if(db.clientes.some(c=>c.doc.toLowerCase()==doc.toLowerCase()||c.nuit===nuit)){alert(document.getElementById('client-alert'),'Já existe um cliente com este documento ou NUIT.');return}let c={id:id('CLI',db.clientes),name:document.getElementById('client-name').value.trim(),docType:document.getElementById('client-doc-type').value,doc,nuit,phone:document.getElementById('client-phone').value.trim(),address:document.getElementById('client-address').value.trim(),job:document.getElementById('client-job').value.trim(),ppe:document.getElementById('client-ppe').value};db.clientes.push(c);e.target.reset();document.getElementById('client-id').value=c.id;save();alert(document.getElementById('client-alert'),'Cliente gravado com sucesso.','success')};
+    document.getElementById('client-search').oninput=renderClients;
+    window.removeClient=x=>{if(db.creditos.some(c=>c.clientId===x&&c.balance>0.01)){window.alert('Não é possível remover cliente com crédito activo.');return}if(confirm('Remover este cliente?')){db.clientes=db.clientes.filter(c=>c.id!==x);save()}};
+
+    function creditPreview(){let v=+document.getElementById('credit-value').value||0,j=+document.getElementById('credit-interest').value||0,f=+document.getElementById('credit-fee').value||0,n=+document.getElementById('credit-installments').value||1,i=v*j/100,a=v*f/100,t=v+i+a;document.getElementById('preview-interest').textContent=money(i);document.getElementById('preview-fee').textContent=money(a);document.getElementById('preview-total').textContent=money(t);document.getElementById('preview-installment').textContent=money(t/n)}
+    ['credit-value','credit-interest','credit-fee','credit-installments'].forEach(x=>document.getElementById(x).oninput=creditPreview);
+    document.getElementById('credit-form').onsubmit=e=>{e.preventDefault();let c=db.clientes.find(x=>x.id===document.getElementById('credit-client').value);if(!c){alert(document.getElementById('credit-alert'),'Seleccione um cliente válido.');return}let v=+document.getElementById('credit-value').value,j=+document.getElementById('credit-interest').value,f=+document.getElementById('credit-fee').value,n=+document.getElementById('credit-installments').value,interestValue=v*j/100,feeValue=v*f/100,total=v+interestValue+feeValue,cr={id:id('CTR',db.creditos),clientId:c.id,clientName:c.name,capital:v,interestRate:j,feeRate:f,interestValue,feeValue,total,balance:total,paid:0,installments:n,frequency:document.getElementById('credit-frequency').value,purpose:document.getElementById('credit-purpose').value.trim(),date:document.getElementById('credit-date').value,status:'Activo'};db.creditos.push(cr);db.caixa.push({id:id('CX',db.caixa),date:cr.date,type:'Saída',description:'Desembolso '+cr.id+' — '+c.name,value:v,channel:document.getElementById('credit-channel').value});save();generateContract(cr);alert(document.getElementById('credit-alert'),'Crédito concedido com sucesso. Contrato pronto para imprimir.','success')};
+
+    document.getElementById('payment-form').onsubmit=e=>{e.preventDefault();let cr=db.creditos.find(x=>x.id===document.getElementById('payment-credit').value);if(!cr){alert(document.getElementById('payment-alert'),'Seleccione um contrato activo.');return}let v=+document.getElementById('payment-value').value;if(v<0.01||v>cr.balance+0.01){alert(document.getElementById('payment-alert'),'O valor excede o saldo devedor.');return}cr.paid=+(cr.paid+v).toFixed(2);cr.balance=Math.max(0,+(cr.total-cr.paid).toFixed(2));if(cr.balance<0.01){cr.balance=0;cr.status='Liquidado'}let p={id:id('REC',db.pagamentos),date:document.getElementById('payment-date').value,creditId:cr.id,clientName:cr.clientName,method:document.getElementById('payment-method').value,value:v};db.pagamentos.push(p);db.caixa.push({id:id('CX',db.caixa),date:p.date,type:'Entrada',description:'Recebimento '+p.id+' — '+cr.id,value:v,channel:p.method});save();generateReceipt(p,cr);alert(document.getElementById('payment-alert'),'Pagamento registado com sucesso. Recibo pronto para imprimir.','success')};
+    document.getElementById('cash-form').onsubmit=e=>{e.preventDefault();db.caixa.push({id:id('CX',db.caixa),date:document.getElementById('cash-date').value,type:document.getElementById('cash-type').value,description:document.getElementById('cash-description').value.trim(),value:+document.getElementById('cash-value').value,channel:'Manual'});save();e.target.reset()};
+
+    function simulation(){let v=+document.getElementById('sim-value').value||0,j=+document.getElementById('sim-interest').value||0,f=+document.getElementById('sim-fee').value||0,n=+document.getElementById('sim-installments').value||1,i=v*j/100,a=v*f/100,t=v+i+a;document.getElementById('sim-result-interest').textContent=money(i);document.getElementById('sim-result-fee').textContent=money(a);document.getElementById('sim-result-total').textContent=money(t);document.getElementById('sim-result-installment').textContent=money(t/n)}
+    ['sim-value','sim-interest','sim-fee','sim-installments'].forEach(x=>document.getElementById(x).oninput=simulation);
+
+    function escapeHtml(value){
+      return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    }
+    function printDocument(elementId){
+      let el=document.getElementById(elementId);
+      if(!el||!el.classList.contains('open')){window.alert('Gere ou seleccione primeiro o documento.');return}
+      let title=elementId==='credit-document'?'Contrato_Runova':'Recibo_Runova';
+      let clone=el.cloneNode(true);
+      clone.querySelectorAll('.no-print,button').forEach(node=>node.remove());
+      openPrintWindow(title,clone.innerHTML);
+    }
+    window.printDocument=printDocument;
+    function openPrintWindow(title,content){
+      let printWindow=window.open('','_blank');
+      if(!printWindow){window.alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este ficheiro e tente novamente.');return false}
+      let paper=title.startsWith('Mapa_')?'A4 landscape':'A4';
+      printWindow.document.open();
+      printWindow.document.write(`<!DOCTYPE html><html lang="pt"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><style>
+        @page{size:${paper};margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;background:#fff;margin:0;font-size:12px;line-height:1.55}
+        h2{font-size:20px;margin:0 0 6px}h3{font-size:16px;margin:0 0 10px}p{margin:7px 0}
+        .document-head,.report-heading{text-align:center;border-bottom:2px solid #0f4c81;padding-bottom:12px;margin-bottom:16px}
+        .report-heading{display:flex;flex-direction:column}.bm-logo{order:-1;display:block;width:58px;height:58px;object-fit:contain;margin:0 auto 8px}
+        .signature-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:50px;text-align:center}.signature-grid div{border-top:1px solid #334155;padding-top:6px}
+        table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}th{background:#f1f5f9}.right{text-align:right}
+        .report-heading{position:relative}.bm-logo{position:absolute;left:0;top:0;width:58px;height:58px;object-fit:contain}
+        .bm-report{font-size:9px;line-height:1.35}.bm-report .bm-title{text-align:center;font-weight:700;font-size:12px;line-height:1.45;margin:0 0 2px}.bm-report .bm-subtitle{text-align:center;margin:0 0 12px}.bm-report h4{font-size:10px;margin:12px 0 5px}.bm-report .bm-meta{display:flex;justify-content:space-between;gap:12px;margin:10px 0}.bm-report table{table-layout:fixed;font-size:7.5px;line-height:1.2}.bm-report th,.bm-report td{padding:4px 3px;overflow-wrap:anywhere;vertical-align:top}.bm-report th{text-align:center}.bm-report .number{text-align:right;white-space:nowrap}.bm-report .bm-identification td:first-child{width:25%;font-weight:700}
+        .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.kpi{border:1px solid #cbd5e1;padding:9px;border-radius:4px}.kpi span{display:block;font-size:9px;text-transform:uppercase}.kpi strong{display:block;margin-top:5px;font-size:12px}
+        .card{margin-top:12px}.no-print,button{display:none!important}
+      </style></head><body>${content}</body></html>`);
+      printWindow.document.close();
+      setTimeout(()=>{
+        if(printWindow.closed)return;
+        printWindow.focus();
+        printWindow.print();
+      },500);
+      return true;
+    }
+    window.generateContract=id=>{
+      let c=typeof id==='string'?db.creditos.find(x=>x.id===id):id;
+      if(!c)return;
+      let client=db.clientes.find(x=>x.id===c.clientId)||{};
+      let el=document.getElementById('credit-document');
+      el.classList.add('open');
+      el.innerHTML=`
+        <div class="document-head"><h2>${escapeHtml(db.config.name)}</h2><p>Contrato de Mútuo / Microcrédito nº ${escapeHtml(c.id)}</p></div>
+        <p><b>Mutuante:</b> ${escapeHtml(db.config.name)}, NUIT ${escapeHtml(db.config.nuit)}, sede em ${escapeHtml(db.config.address)}, agência ${escapeHtml(db.config.agency)}, telefone ${escapeHtml(db.config.phone)}.</p>
+        <p><b>Mutuário:</b> ${escapeHtml(c.clientName)}, ${escapeHtml(client.docType||'Documento')} nº ${escapeHtml(client.doc||'-')}, NUIT ${escapeHtml(client.nuit||'-')}, residente em ${escapeHtml(client.address||'-')}, telefone ${escapeHtml(client.phone||'-')}.</p>
+        <p><b>Objeto do contrato:</b> concessão de um crédito no valor de <b>${money(c.capital)}</b>, destinado à actividade económica de ${escapeHtml(client.job||'não indicada')}.</p>
+        <ul style="margin:10px 0 10px 22px">
+          <li>Montante concedido: <b>${money(c.capital)}</b></li>
+          <li>Juros: <b>${money(c.interestValue||c.total-c.capital)}</b> (${escapeHtml(c.interestRate||0)}%)</li>
+          <li>Taxa de abertura: <b>${money(c.feeValue||0)}</b> (${escapeHtml(c.feeRate||0)}%)</li>
+          <li>Total a pagar: <b>${money(c.total)}</b></li>
+          <li>Prestações: <b>${c.installments} × ${escapeHtml(c.frequency)}</b></li>
+          <li>Valor estimado por prestação: <b>${money(c.total/c.installments)}</b></li>
+          <li>Data do desembolso: <b>${escapeHtml(c.date)}</b></li>
+          <li>Via de desembolso: ${escapeHtml(document.getElementById('credit-channel').value||'Numerário')}</li>
+        </ul>
+        <p><b>Pagamento:</b> O Mutuário compromete-se a efectuar pontualmente todas as prestações acordadas. O incumprimento poderá resultar em contactos de cobrança e aplicação das condições definidas pela instituição.</p>
+        <p>Data de emissão: ${escapeHtml(c.date)}.</p>
+        ${db.config.contractFooter?`<p style="margin-top:18px;text-align:center;font-size:12px">${escapeHtml(db.config.contractFooter)}</p>`:''}
+        <div class="signature-grid"><div>Mutuário: ${escapeHtml(c.clientName)}</div><div>Pela ${escapeHtml(db.config.name)}</div></div>
+        <div class="no-print" style="margin-top:24px"><button class="btn btn-primary" onclick="printDocument('credit-document')">🖨 Imprimir / Guardar Contrato</button></div>`;
+    };
+    window.generateReceipt=(paymentOrId,credit)=>{
+      let p=typeof paymentOrId==='string'?db.pagamentos.find(x=>x.id===paymentOrId):paymentOrId;
+      if(!p)return;
+      let c=credit||db.creditos.find(x=>x.id===p.creditId)||{};
+      let el=document.getElementById('payment-document');
+      el.classList.add('open');
+      el.innerHTML=`
+        <div class="document-head"><h2>${escapeHtml(db.config.name)}</h2><p>Recibo de Pagamento nº ${escapeHtml(p.id)}</p></div>
+        <p><b>Data:</b> ${escapeHtml(p.date)}</p>
+        <p><b>Recebemos de:</b> ${escapeHtml(p.clientName)}</p>
+        <p><b>Contrato:</b> ${escapeHtml(p.creditId)}</p>
+        <p><b>Método:</b> ${escapeHtml(p.method)}</p>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:16px 0"><b>Valor recebido:</b> <span style="font-size:18px;color:var(--primary);font-weight:800">${money(p.value)}</span></div>
+        <p><b>Saldo remanescente do contrato:</b> ${money(c.balance||0)}</p>
+        <p>O presente recibo confirma o recebimento indicado acima.</p>
+        ${db.config.receiptFooter?`<p style="margin-top:18px;text-align:center;font-size:12px">${escapeHtml(db.config.receiptFooter)}</p>`:''}
+        <div class="signature-grid"><div>Cliente / Pagador</div><div>Responsável da ${escapeHtml(db.config.tradingName||db.config.name)}</div></div>
+        <div class="no-print" style="margin-top:24px"><button class="btn btn-primary" onclick="printDocument('payment-document')">🖨 Imprimir / Guardar Recibo</button></div>`;
+    };
+
+    document.getElementById('user-form').onsubmit=e=>{
+      e.preventDefault();
+      let name=document.getElementById('user-name').value.trim(),login=document.getElementById('user-login').value.trim(),pass=document.getElementById('user-pass').value.trim(),role=document.getElementById('user-role').value;
+      if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase())){alert(document.getElementById('user-alert'),'Já existe um utilizador com este login.');return}
+      let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
+      if(role==='Administrador')permissions=[...allPermissions];
+      db.users.push({name,login,pass,role,permissions});save();e.target.reset();document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));alert(document.getElementById('user-alert'),'Utilizador criado com sucesso.','success');
+    };
+    window.removeUser=login=>{
+      if(login==='admin'){window.alert('Não é permitido remover o administrador principal.');return}
+      if(confirm('Remover este utilizador?')){db.users=db.users.filter(u=>u.login!==login);if(currentUser&&currentUser.login===login){document.getElementById('logout').click()}save()}
+    };
+    window.openEditUser=login=>{
+      let u=db.users.find(x=>x.login===login);
+      if(!u)return;
+      document.getElementById('edit-user-original-login').value=u.login;
+      document.getElementById('edit-user-name').value=u.name;
+      document.getElementById('edit-user-login').value=u.login;
+      document.getElementById('edit-user-pass').value=u.pass;
+      document.getElementById('edit-user-role').value=u.role;
+      document.querySelectorAll('#edit-user-permissions input').forEach(x=>x.checked=(u.permissions||[]).includes(x.value));
+      document.getElementById('edit-user-modal').classList.add('open');
+    };
+    function closeEditUser(){document.getElementById('edit-user-modal').classList.remove('open')}
+    document.getElementById('close-edit-user').onclick=closeEditUser;
+    document.getElementById('cancel-edit-user').onclick=closeEditUser;
+    document.getElementById('edit-user-form').onsubmit=e=>{
+      e.preventDefault();
+      let original=document.getElementById('edit-user-original-login').value;
+      let login=document.getElementById('edit-user-login').value.trim();
+      let role=document.getElementById('edit-user-role').value;
+      if(!login){alert(document.getElementById('edit-user-alert'),'Informe o login do utilizador.');return}
+      if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase()&&u.login!==original)){alert(document.getElementById('edit-user-alert'),'Este login já está em uso.');return}
+      let permissions=[...document.querySelectorAll('#edit-user-permissions input:checked')].map(x=>x.value);
+      if(role==='Administrador')permissions=[...allPermissions];
+      let u=db.users.find(x=>x.login===original);
+      if(!u)return;
+      u.name=document.getElementById('edit-user-name').value.trim();
+      u.login=login;
+      u.pass=document.getElementById('edit-user-pass').value;
+      u.role=role;
+      u.permissions=permissions;
+      if(currentUser&&currentUser.login===original){currentUser=u;sessionStorage.setItem('runova_user',u.login);document.getElementById('session-user').textContent=u.login}
+      save();
+      closeEditUser();
+      window.alert('Utilizador actualizado com sucesso.');
+    };
+    function renderUsers(){
+      document.getElementById('user-table').innerHTML=db.users.length?db.users.map(u=>`
+        <tr><td>${escapeHtml(u.name)}</td><td><b>${escapeHtml(u.login)}</b></td><td>${escapeHtml(u.role)}</td><td>${escapeHtml((u.permissions||[]).join(', '))}</td>
+        <td><button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.login)}')">Editar</button>
+        ${u.login==='admin'?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Protegido</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.login)}')">Apagar</button>`}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
+    }
+
+    document.getElementById('report-run').onclick=()=>renderReport(true);
+    document.getElementById('report-print').onclick=()=>{
+      if(!renderReport(true))return;
+      openPrintWindow('Mapa_Carteira_BM_Runova',document.getElementById('report-printable').innerHTML);
+    };
+    document.getElementById('report-csv').onclick=()=>{
+      if(!renderReport(true))return;
+      let csv='Nº da Operação;Nome do Cliente;Data de Desembolso;Montante do Desembolso;Finalidade do Crédito;Valor da Prestação;Periodicidade dos Pagamentos;Prazo de Reembolso;Taxa de Juro;Crédito em Dívida;Crédito em Atraso;Dias em Atraso;PPEs\n'+window.reportCredits.map(c=>
+        [c.id,c.clientName,formatReportDate(c.date),reportNumber(c.capital),c.purpose,reportNumber(c.installment),c.frequency,c.term,reportNumber(c.interestRate)+'%',reportNumber(c.balance),c.overdue==null?'Não informado':reportNumber(c.overdue),c.daysLate,c.ppe].map(csvCell).join(';')
+      ).join('\n');
+      let u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='Relatorio_Runova_'+today()+'.csv';a.click();URL.revokeObjectURL(u);
+    };
+    document.getElementById('report-xlsx').onclick=()=>{
+      if(!renderReport(true))return;
+      const blob=buildReportWorkbook();
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='Relatorio_BM_Runova_'+today()+'.xlsx';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      document.getElementById('report-status-message').textContent='Ficheiro Excel do modelo gerado com sucesso.';
+    };
+    function csvCell(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"'}
+    function xmlEscape(value){return String(value==null?'':value).replace(/[<>&'"]/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[char]))}
+    function excelColumn(number){
+      let column='';
+      while(number){number--;column=String.fromCharCode(65+number%26)+column;number=Math.floor(number/26)}
+      return column;
+    }
+    function workbookCell(reference,value,style=0){
+      if(typeof value==='number'&&Number.isFinite(value))return `<c r="${reference}" s="${style}" t="n"><v>${value}</v></c>`;
+      return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+    }
+    function buildReportWorkbook(){
+      const config=db.config||defaultConfig;
+      const rows=[],merges=[];
+      const addRow=(rowNumber,cells,height)=>{
+        const content=cells.map(([column,value,style])=>workbookCell(`${excelColumn(column+1)}${rowNumber}`,value,style)).join('');
+        rows.push(`<row r="${rowNumber}"${height?` ht="${height}" customHeight="1"`:''}>${content}</row>`);
+      };
+      addRow(1,[[1,'BANCO DE MOÇAMBIQUE',1]],46);merges.push('B1:M1');
+      addRow(2,[[0,'DEPARTAMENTO DE SUPERVISÃO PRUDENCIAL',2]],22);merges.push('A2:M2');
+      addRow(3,[[0,'REPORTE PERIÓDICO DE INFORMAÇÕES DE MICROFINANÇAS',2]],22);merges.push('A3:M3');
+      addRow(4,[[0,'CARTEIRA DE CRÉDITO MENSAL 10',2]],22);merges.push('A4:M4');
+      addRow(5,[[0,document.getElementById('report-period').textContent,0],[7,document.getElementById('report-date').textContent,0]],20);
+      addRow(7,[[0,'1. Identificação da Instituição',3]],22);merges.push('A7:M7');
+      const identification=[
+        ['Denominação da Instituição',config.name],['Endereço',config.address],['Província',config.province],
+        ['Telefone',config.phone],['Telemóvel',config.mobile],['Fax',config.fax],['E-mail',config.email],
+        ['Número de Trabalhadores',config.workers],['Data de Início',formatReportDate(config.startDate)],
+        ['Responsável pela Gestão',config.manager],['Instituições Representadas',config.representedInstitutions]
+      ];
+      identification.forEach(([label,value],index)=>{
+        const row=8+index;
+        addRow(row,[[0,label,3],[1,value||'Não informado',0]],20);
+        merges.push(`B${row}:M${row}`);
+      });
+      addRow(20,[[0,'2. Carteira de Crédito',3]],22);merges.push('A20:M20');
+      const headers=['Nº da Operação','Nome do Cliente','Data de Desembolso','Montante do Desembolso','Finalidade do Crédito','Valor da Prestação','Periodicidade dos Pagamentos','Prazo de Reembolso','Taxa de Juro','Crédito em Dívida','Crédito em Atraso','Dias em Atraso','PPEs'];
+      addRow(21,headers.map((value,index)=>[index,value,4]),36);
+      const records=window.reportCredits.slice().reverse();
+      records.forEach((credit,index)=>{
+        const row=22+index;
+        const values=[
+          credit.id||'Não informado',credit.clientName,formatReportDate(credit.date),credit.capital,credit.purpose,
+          credit.installment,credit.frequency||'Não informado',credit.term,
+          credit.interestRate===''?'Não informado':Number(credit.interestRate)/100,
+          credit.balance,credit.overdue==null?'Não informado':credit.overdue,credit.daysLate,credit.ppe
+        ];
+        addRow(row,values.map((value,column)=>[column,value,[3,5,9,10].includes(column)?5:column===8&&typeof value==='number'?6:0]),30);
+      });
+      const lastRow=21+records.length;
+      const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:M${lastRow}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${[15,25,16,19,25,17,22,18,14,18,18,14,16].map((width,index)=>`<col min="${index+1}" max="${index+1}" width="${width}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${records.length?`<autoFilter ref="A21:M${lastRow}"/>`:''}<mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells><pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9"/><drawing r:id="rId1"/></worksheet>`;
+      const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="0.00%"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF0F4C81"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F4C81"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyAlignment="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="571500" cy="571500"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Banco de Moçambique"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="571500" cy="571500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+      const logoBytes=Uint8Array.from(atob(bmLogoDataUrl.split(',')[1]),char=>char.charCodeAt(0));
+      const entries=[
+        {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>'},
+        {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+        {name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Carteira BM" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+        {name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+        {name:'xl/styles.xml',data:styles},
+        {name:'xl/worksheets/sheet1.xml',data:sheet},
+        {name:'xl/worksheets/_rels/sheet1.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>'},
+        {name:'xl/drawings/drawing1.xml',data:drawing},
+        {name:'xl/drawings/_rels/drawing1.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.jpg"/></Relationships>'},
+        {name:'xl/media/image1.jpg',data:logoBytes}
+      ];
+      return zipWorkbook(entries);
+    }
+    function zipCrc32(bytes){
+      let crc=0xFFFFFFFF;
+      for(const byte of bytes){
+        crc^=byte;
+        for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xEDB88320:0);
+      }
+      return(crc^0xFFFFFFFF)>>>0;
+    }
+    function zipWorkbook(entries){
+      const encoder=new TextEncoder(),locals=[],centrals=[];
+      let offset=0;
+      entries.forEach(entry=>{
+        const name=encoder.encode(entry.name),data=typeof entry.data==='string'?encoder.encode(entry.data):entry.data;
+        const crc=zipCrc32(data),local=new Uint8Array(30+name.length+data.length),localView=new DataView(local.buffer);
+        localView.setUint32(0,0x04034B50,true);localView.setUint16(4,20,true);localView.setUint16(6,0,true);localView.setUint16(8,0,true);
+        localView.setUint16(10,0,true);localView.setUint16(12,0x21,true);localView.setUint32(14,crc,true);localView.setUint32(18,data.length,true);
+        localView.setUint32(22,data.length,true);localView.setUint16(26,name.length,true);localView.setUint16(28,0,true);
+        local.set(name,30);local.set(data,30+name.length);locals.push(local);
+        const central=new Uint8Array(46+name.length),centralView=new DataView(central.buffer);
+        centralView.setUint32(0,0x02014B50,true);centralView.setUint16(4,20,true);centralView.setUint16(6,20,true);
+        centralView.setUint16(8,0,true);centralView.setUint16(10,0,true);centralView.setUint16(12,0,true);centralView.setUint16(14,0x21,true);
+        centralView.setUint32(16,crc,true);centralView.setUint32(20,data.length,true);centralView.setUint32(24,data.length,true);
+        centralView.setUint16(28,name.length,true);centralView.setUint16(30,0,true);centralView.setUint16(32,0,true);
+        centralView.setUint16(34,0,true);centralView.setUint16(36,0,true);centralView.setUint32(38,0,true);centralView.setUint32(42,offset,true);
+        central.set(name,46);centrals.push(central);offset+=local.length;
+      });
+      const directorySize=centrals.reduce((size,record)=>size+record.length,0),end=new Uint8Array(22),view=new DataView(end.buffer);
+      view.setUint32(0,0x06054B50,true);view.setUint16(4,0,true);view.setUint16(6,0,true);
+      view.setUint16(8,entries.length,true);view.setUint16(10,entries.length,true);
+      view.setUint32(12,directorySize,true);view.setUint32(16,offset,true);view.setUint16(20,0,true);
+      return new Blob([...locals,...centrals,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    }
+    function formatReportDate(value){
+      if(!value)return 'Não informado';
+      let parts=String(value).split('-');
+      return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:String(value);
+    }
+    function reportNumber(value){return Number(value||0).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})}
+    function reportDate(value){
+      let parts=String(value||'').split('-').map(Number);
+      return parts.length===3?new Date(parts[0],parts[1]-1,parts[2]):null;
+    }
+    function dueDate(disbursement,period,frequency){
+      let date=reportDate(disbursement);
+      if(!date)return null;
+      if(frequency==='Diária')date.setDate(date.getDate()+period);
+      else if(frequency==='Semanal')date.setDate(date.getDate()+period*7);
+      else if(frequency==='Quinzenal')date.setDate(date.getDate()+period*14);
+      else{
+        let day=date.getDate();
+        date.setDate(1);
+        date.setMonth(date.getMonth()+period);
+        let lastDay=new Date(date.getFullYear(),date.getMonth()+1,0).getDate();
+        date.setDate(Math.min(day,lastDay));
+      }
+      return date;
+    }
+    function calculateArrears(credit,cutoff){
+      let cutoffDate=reportDate(cutoff)||new Date();
+      cutoffDate.setHours(0,0,0,0);
+      let count=Math.max(0,Number(credit.installments)||0),installment=count?Number(credit.total||0)/count:0;
+      if(!count||!installment||!reportDate(credit.date)||!['Mensal','Quinzenal','Semanal','Diária'].includes(credit.frequency))return{overdue:null,daysLate:'Não informado'};
+      let dueCount=0;
+      while(dueCount<count){
+        let due=dueDate(credit.date,dueCount+1,credit.frequency);
+        if(!due||due>cutoffDate)break;
+        dueCount++;
+      }
+      let paymentRecords=db.pagamentos.filter(p=>p.creditId===credit.id);
+      let payments=paymentRecords.filter(p=>p.date?p.date<=cutoff:cutoff>=today()).reduce((sum,p)=>sum+Number(p.value||0),0);
+      if(!paymentRecords.length){
+        let recordedPaid=Number(credit.paid??credit.valorPago??0);
+        if(cutoff<today()&&recordedPaid>0)return{overdue:null,daysLate:'Não informado'};
+        payments=recordedPaid;
+      }
+      let overdue=Math.max(0,Math.min(Number(credit.total||0),dueCount*installment)-payments);
+      let daysLate=0;
+      if(overdue>0.009){
+        let paidInstallments=Math.min(count,Math.floor((payments+0.009)/Math.max(installment,0.01)));
+        let oldestDue=dueDate(credit.date,paidInstallments+1,credit.frequency);
+        if(oldestDue&&oldestDue<=cutoffDate)daysLate=Math.floor((cutoffDate-oldestDue)/86400000);
+      }
+      return{overdue,daysLate};
+    }
+    function renderReport(showMessage=false){
+      let start=document.getElementById('report-start').value,end=document.getElementById('report-end').value,status=document.getElementById('report-status').value;
+      let statusMessage=document.getElementById('report-status-message');
+      if(start&&end&&start>end){
+        window.reportCredits=[];
+        document.getElementById('report-table').innerHTML='<tr><td colspan="13" style="text-align:center;color:#991b1b">A data inicial não pode ser posterior à data final.</td></tr>';
+        if(showMessage)statusMessage.textContent='Corrija o intervalo de datas para gerar o relatório.';
+        return false;
+      }
+      let cutoff=end||today();
+      let records=db.creditos.map(c=>{
+        let client=db.clientes.find(x=>x.id===c.clientId)||{};
+        let capital=Number(c.capital??c.valor??0),total=Number(c.total??c.totalPagar??capital);
+        let paid=Number(c.paid??c.valorPago??0),balance=Number(c.balance??c.saldo??Math.max(0,total-paid));
+        let frequency=c.frequency||c.periodicidade||c.freq||'';
+        let arrears=calculateArrears({...c,total,date:c.date||c.data,installments:c.installments??c.parcelas,frequency},cutoff);
+        let count=Number(c.installments??c.parcelas??0);
+        let unit=frequency==='Mensal'?'meses':frequency==='Quinzenal'?'quinzenas':frequency==='Semanal'?'semanas':frequency==='Diária'?'dias':'';
+        return{
+          id:c.id||c.codigo||'',
+          date:c.date||c.data||'',
+          clientName:c.clientName||c.clienteNome||client.name||client.nome||'Cliente não identificado',
+          capital,total,paid,balance,
+          interestRate:c.interestRate??c.juros??'',
+          installment:count?total/count:0,
+          installments:count,
+          frequency,
+          term:count?`${count} ${unit||frequency}`:'Não informado',
+          purpose:c.purpose||c.finalidade||'Não informado',
+          overdue:arrears.overdue,
+          daysLate:arrears.daysLate,
+          ppe:client.ppe||'Não informado',
+          status:balance<=0.01?'Liquidado':(['ativo','activo','active'].includes(String(c.status||c.estado||'').toLowerCase())?'Activo':(['liquidado','paid'].includes(String(c.status||c.estado||'').toLowerCase())?'Liquidado':(c.status||c.estado||'Activo')))
+        };
+      });
+      window.reportCredits=records.filter(c=>(!start||c.date>=start)&&(!end||c.date<=end)&&(status==='todos'||c.status===status));
+      const period=(start||end)?`${start?formatReportDate(start):'Início'} a ${end?formatReportDate(end):'Hoje'}`:'Todo o período';
+      const config=db.config||defaultConfig;
+      document.getElementById('report-period').textContent=`Período de reporte: ${period}`;
+      document.getElementById('report-date').textContent=`Data: ${formatReportDate(today())}`;
+      document.getElementById('report-identification').innerHTML=[
+        ['Denominação da Instituição',config.name],['Endereço',config.address],['Província',config.province],
+        ['Telefone',config.phone],['Telemóvel',config.mobile],['Fax',config.fax],['E-mail',config.email],
+        ['Número de Trabalhadores',config.workers],['Data de Início',formatReportDate(config.startDate)],
+        ['Responsável pela Gestão',config.manager],['Instituições Representadas',config.representedInstitutions]
+      ].map(([label,value])=>`<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value||'Não informado')}</td></tr>`).join('');
+      document.getElementById('report-table').innerHTML=window.reportCredits.length?window.reportCredits.slice().reverse().map(c=>{
+        return `<tr><td>${escapeHtml(c.id||'Não informado')}</td><td>${escapeHtml(c.clientName)}</td><td>${escapeHtml(formatReportDate(c.date))}</td><td class="number">${reportNumber(c.capital)}</td><td>${escapeHtml(c.purpose)}</td><td class="number">${reportNumber(c.installment)}</td><td>${escapeHtml(c.frequency||'Não informado')}</td><td>${escapeHtml(c.term)}</td><td>${escapeHtml(c.interestRate===''?'Não informado':c.interestRate+'%')}</td><td class="number">${reportNumber(c.balance)}</td><td class="number">${c.overdue==null?'Não informado':reportNumber(c.overdue)}</td><td class="number">${escapeHtml(c.daysLate)}</td><td>${escapeHtml(c.ppe)}</td></tr>`;
+      }).join(''):'<tr><td colspan="13" style="text-align:center">Nenhum contrato corresponde aos filtros selecionados.</td></tr>';
+      if(showMessage)statusMessage.textContent=`Relatório do modelo BM gerado: ${window.reportCredits.length} operação(ões). Campos sem dados estão identificados como “Não informado”.`;
+      return true;
+    }
+
+    document.getElementById('export-json').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Backup_Runova_'+today()+'.json';a.click();URL.revokeObjectURL(u)};
+    document.getElementById('import-json').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader;r.onload=x=>{try{let d=JSON.parse(x.target.result);if(!Array.isArray(d.clientes)||!Array.isArray(d.creditos)||!Array.isArray(d.caixa))throw 0;d.users=d.users&&d.users.length?d.users:empty().users;d.config={...defaultConfig,...(d.config||{})};db=d;save();window.alert('Backup restaurado com sucesso.')}catch(e){window.alert('Ficheiro JSON inválido.')}};r.readAsText(f)};
+    document.getElementById('reset-db').onclick=()=>{if(confirm('Apagar todos os dados do sistema?')){let config=db.config||defaultConfig;db=empty();db.config=config;save()}};
+
+    window.removeCredit=creditId=>{
+      if(!currentUser||currentUser.role!=='Administrador'){
+        window.alert('Apenas o administrador pode apagar uma concessão de crédito.');
+        return;
+      }
+      let credit=db.creditos.find(c=>c.id===creditId);
+      if(!credit)return;
+      if(!confirm('Apagar a concessão '+creditId+' e todos os pagamentos e movimentos de caixa associados? Esta ação não pode ser desfeita.'))return;
+      let associatedPayments=db.pagamentos.filter(p=>p.creditId===creditId);
+      let receiptIds=new Set(associatedPayments.map(p=>p.id));
+      db.pagamentos=db.pagamentos.filter(p=>p.creditId!==creditId);
+      db.caixa=db.caixa.filter(m=>{
+        let text=(m.description||'')+' '+(m.origem||'');
+        return !text.includes(creditId)&&![...receiptIds].some(receiptId=>text.includes(receiptId));
+      });
+      db.creditos=db.creditos.filter(c=>c.id!==creditId);
+      save();
+      window.alert('Concessão '+creditId+' apagada pelo administrador.');
+    };
+
+    function renderClients(){let q=document.getElementById('client-search').value.toLowerCase().trim();let list=db.clientes.filter(c=>(c.name+' '+c.id+' '+c.doc+' '+c.nuit).toLowerCase().includes(q));document.getElementById('client-count').textContent=db.clientes.length;document.getElementById('client-table').innerHTML=list.length?list.map(c=>{let debt=db.creditos.filter(x=>x.clientId===c.id&&x.status==='Activo').reduce((s,x)=>s+x.balance,0);return `<tr><td><b>${c.id}</b></td><td>${c.name}</td><td>${c.docType}: ${c.doc}</td><td>${c.nuit}</td><td>${c.phone}</td><td class="right">${money(debt)}</td><td><button class="btn btn-danger btn-sm" onclick="removeClient('${c.id}')">Remover</button></td></tr>`}).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--muted)">Nenhum cliente encontrado.</td></tr>'}
+    function render(){renderConfig();renderClients();document.getElementById('credit-client').innerHTML=db.clientes.length?db.clientes.map(c=>`<option value="${c.id}">${c.id} — ${c.name}</option>`).join(''):'<option value="">Registe um cliente primeiro</option>';let active=db.creditos.filter(c=>c.status==='Activo');document.getElementById('payment-credit').innerHTML=active.length?active.map(c=>`<option value="${c.id}">${c.id} — ${c.clientName} (Saldo: ${money(c.balance)})</option>`).join(''):'<option value="">Sem créditos activos</option>';
+      document.getElementById('credit-table').innerHTML=db.creditos.length?db.creditos.slice().reverse().map(c=>`
+        <tr><td><b>${escapeHtml(c.id)}</b></td><td>${escapeHtml(c.clientName)}</td><td class="right">${money(c.capital)}</td><td class="right">${money(c.total)}</td><td class="right">${money(c.paid)}</td><td class="right"><b>${money(c.balance)}</b></td><td><span class="badge ${c.status==='Liquidado'?'paid':'active'}">${escapeHtml(c.status)}</span></td>
+        <td><button class="btn btn-light btn-sm" onclick="generateContract('${escapeHtml(c.id)}')">Contrato</button>
+        ${currentUser&&currentUser.role==='Administrador'?`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeCredit('${escapeHtml(c.id)}')">Apagar</button>`:''}</td></tr>`).join(''):'<tr><td colspan="8" style="text-align:center;color:var(--muted)">Nenhum crédito registado.</td></tr>';
+      document.getElementById('dash-creditos').innerHTML=db.creditos.length?db.creditos.slice(-5).reverse().map(c=>`<tr><td><b>${c.id}</b></td><td>${c.clientName}</td><td class="right">${money(c.capital)}</td><td class="right">${money(c.total)}</td><td class="right">${money(c.balance)}</td><td><span class="badge ${c.status==='Liquidado'?'paid':'active'}">${c.status}</span></td></tr>`).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--muted)">Nenhum crédito registado.</td></tr>';
+      document.getElementById('payment-table').innerHTML=db.pagamentos.length?db.pagamentos.slice().reverse().map(p=>`<tr><td><b>${p.id}</b></td><td>${p.date}</td><td>${p.creditId}</td><td>${p.clientName}</td><td>${p.method}</td><td class="right">${money(p.value)}</td><td><button class="btn btn-light btn-sm" onclick="generateReceipt('${p.id}')">Recibo</button></td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--muted)">Nenhum pagamento registado.</td></tr>';
+      let balance=db.caixa.reduce((s,m)=>s+(m.type==='Entrada'?+m.value:-m.value),0);document.getElementById('cash-balance').textContent=money(balance);document.getElementById('cash-table').innerHTML=db.caixa.length?db.caixa.slice().reverse().map(m=>`<tr><td>${m.date}</td><td><span class="badge ${m.type==='Entrada'?'in':'out'}">${m.type}</span></td><td>${m.description}</td><td class="right">${m.type==='Entrada'?'+':'-'} ${money(m.value)}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem movimentos.</td></tr>';
+      let carteira=db.creditos.reduce((s,c)=>s+(c.status==='Activo'?c.balance:0),0),received=db.pagamentos.reduce((s,p)=>s+p.value,0);      document.getElementById('kpi-clientes').textContent=db.clientes.length;document.getElementById('kpi-carteira').textContent=money(carteira);document.getElementById('kpi-recebido').textContent=money(received);document.getElementById('kpi-caixa').textContent=money(balance);
+      renderUsers();renderReport();creditPreview();simulation()
+    }
+    for(let id of ['credit-date','payment-date','cash-date'])document.getElementById(id).value=today();
+    render();
+  })();
+  </script>
+</body>
+</html>
