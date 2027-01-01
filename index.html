@@ -1,5 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt">
+  <!-- Biblioteca oficial do Supabase -->
+<script src="https://jsdelivr.net"></script>
+
+<script>
+  // Configuração da ligação
+  const SUPABASE_URL = 'https://emfwtrmmztewaorkbwgb.supabase.co/rest/v1/';
+  const SUPABASE_KEY = 'sb_publishable_yJqfI22S7sSqmWiNlz6xzg_Y5KL7I3j';
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+</script>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
