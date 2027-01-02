@@ -91,6 +91,9 @@ Deno.serve(async (request) => {
     if (!Array.isArray(permissions) || permissions.some((item) => typeof item !== "string" || !validPermissions.has(item))) {
       return respond({ error: "A lista de permissões contém valores inválidos." }, 400);
     }
+    if (role === "Operador" && permissions.length === 0) {
+      return respond({ error: "Seleccione pelo menos uma permissão para o utilizador." }, 400);
+    }
 
     const normalizedPermissions = role === "Administrador" ? adminPermissions : [...new Set(permissions)];
     const { data: created, error: createError } = await adminClient.auth.admin.createUser({

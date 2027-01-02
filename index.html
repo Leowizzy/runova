@@ -766,9 +766,17 @@
       e.preventDefault();
       if(!requireAdministrator())return;
       let name=document.getElementById('user-name').value.trim(),login=document.getElementById('user-login').value.trim().toLowerCase(),role=document.getElementById('user-role').value;
+      if(!name||!login||document.getElementById('user-password').value.length<12){
+        alert(document.getElementById('user-alert'),'Preencha o nome, o e-mail e uma palavra-passe temporária com pelo menos 12 caracteres.');
+        return;
+      }
       if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase())){alert(document.getElementById('user-alert'),'Já existe um utilizador com este login.');return}
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
+      if(permissions.length===0){
+        alert(document.getElementById('user-alert'),'Seleccione pelo menos uma permissão para o utilizador.');
+        return;
+      }
       try{
         const {data,error}=await supabaseClient.functions.invoke('create-system-user',{
           body:{name,email:login,password:document.getElementById('user-password').value,role,permissions}
@@ -793,15 +801,29 @@
       if(!requireAdministrator())return;
       const user=db.users.find(item=>item.user_id===userId);
       if(!user)return;
-      if(user.user_id===currentUser?.user_id){window.alert('Não pode revogar o acesso da sua própria conta.');return}
-      if(!confirm('Revogar o acesso ao sistema de '+user.login+'? A conta Supabase Auth continuará activa, mas deixará de aceder a esta aplicação.'))return;
+      if(user.user_id===currentUser?.user_id){window.alert('Não pode apagar a própria conta.');return}
+      if(!confirm('Apagar permanentemente a conta Supabase Auth e o acesso de '+user.login+'? Esta acção não pode ser desfeita.'))return;
       try{
-        await gerirAcesso('revoke',{user_id:user.user_id});
+        const {data,error}=await supabaseClient.functions.invoke('delete-system-user',{
+          body:{user_id:user.user_id}
+        });
+        if(error){
+          const detail=error.context instanceof Response?await error.context.json().catch(()=>null):null;
+          throw new Error(detail?.error||error.message);
+        }
+        if(data?.error)throw new Error(data.error);
         db.users=db.users.filter(item=>item.user_id!==user.user_id);
         renderUsers();
+        window.alert('A conta e o acesso foram apagados.');
       }catch(error){
-        console.error('Erro ao revogar utilizador:',error.message);
-        window.alert('Não foi possível revogar o acesso: '+error.message);
+        console.error('Erro ao apagar utilizador:',error.message);
+        try{
+          db.users=await carregarUtilizadores();
+          renderUsers();
+        }catch(refreshError){
+          console.error('Não foi possível actualizar a lista de utilizadores:',refreshError.message);
+        }
+        window.alert('Não foi possível apagar a conta: '+error.message);
       }
     };
     window.openEditUser=userId=>{
@@ -851,7 +873,7 @@
       document.getElementById('user-table').innerHTML=db.users.length?db.users.map(u=>`
         <tr><td>${escapeHtml(u.name)}</td><td><b>${escapeHtml(u.login)}</b></td><td>${escapeHtml(u.role)}</td><td>${escapeHtml((u.permissions||[]).join(', '))}</td>
         <td>${canManage?`<button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.user_id)}')">Editar</button>
-        ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Revogar</button>`}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
+        ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Apagar</button>`}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
     }
 
     document.getElementById('report-run').onclick=()=>renderReport(true);

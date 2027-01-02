@@ -1,2 +1,5 @@
 [functions.create-system-user]
 verify_jwt = true
+
+[functions.delete-system-user]
+verify_jwt = true
