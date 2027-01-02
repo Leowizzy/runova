@@ -1,14 +1,5 @@
 <!DOCTYPE html>
 <html lang="pt">
-  <!-- Biblioteca oficial do Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<script>
-  // Configuração da ligação
-  const SUPABASE_URL = 'https://emfwtrmmztewaorkbwgb.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_yJqfI22S7sSqmWiNlz6xzg_Y5KL7I3j';
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-</script>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -79,6 +70,12 @@
     }
     @media(max-width:820px){.sidebar{position:relative;width:100%;height:auto}.app{display:block}main{margin-left:0}.nav-btn{display:inline-block;width:auto}.sidebar{padding:10px}.brand{display:none}.sidebar-footer{display:none}}
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://emfwtrmmztewaorkbwgb.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_yJqfI22S7sSqmWiNlz6xzg_Y5KL7I3j';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  </script>
 </head>
 <body>
   <div id="login">
@@ -354,7 +351,7 @@
       };
     }
     async function carregarClientes(){
-      const {data,error}=await supabase.from('clientes').select('*').order('created_at',{ascending:false});
+      const {data,error}=await supabaseClient.from('clientes').select('*').order('created_at',{ascending:false});
       if(error){
         console.error('Erro ao carregar clientes:',error.message);
         throw error;
@@ -362,7 +359,7 @@
       return data||[];
     }
     async function carregarUtilizadores(){
-      const {data,error}=await supabase.from('runova_members').select('user_id,email,name,role,permissions').order('created_at',{ascending:true});
+      const {data,error}=await supabaseClient.from('runova_members').select('user_id,email,name,role,permissions').order('created_at',{ascending:true});
       if(error)throw error;
       return(data||[]).map(member=>({
         user_id:member.user_id,
@@ -373,7 +370,7 @@
       }));
     }
     async function gerirAcesso(action,payload={}){
-      const {data,error}=await supabase.rpc('manage_runova_member',{
+      const {data,error}=await supabaseClient.rpc('manage_runova_member',{
         p_action:action,
         p_user_id:payload.user_id||null,
         p_email:payload.email||null,
@@ -388,29 +385,29 @@
       const existingIds=new Set(db.clientes.map(cliente=>cliente.id));
       const missing=clientes.filter(cliente=>!existingIds.has(cliente.id));
       if(missing.length){
-        const {error}=await supabase.from('clientes').upsert(missing,{onConflict:'id'});
+        const {error}=await supabaseClient.from('clientes').upsert(missing,{onConflict:'id'});
         if(error)throw error;
       }
       db.clientes=await carregarClientes();
     }
     async function substituirClientes(clientes){
-      const {data:existing,error:loadError}=await supabase.from('clientes').select('id');
+      const {data:existing,error:loadError}=await supabaseClient.from('clientes').select('id');
       if(loadError)throw loadError;
       const clientIds=new Set(clientes.map(cliente=>cliente.id));
       if(clientes.length){
-        const {error}=await supabase.from('clientes').upsert(clientes,{onConflict:'id'});
+        const {error}=await supabaseClient.from('clientes').upsert(clientes,{onConflict:'id'});
         if(error)throw error;
       }
       for(const cliente of existing||[]){
         if(clientIds.has(cliente.id))continue;
-        const {error}=await supabase.from('clientes').delete().eq('id',cliente.id);
+        const {error}=await supabaseClient.from('clientes').delete().eq('id',cliente.id);
         if(error)throw error;
       }
       db.clientes=await carregarClientes();
     }
     async function readCloudState(user){
       cloudVersion=null;
-      const {data,error}=await supabase.from('runova_state').select('data,version').eq('id',STATE_ID).maybeSingle();
+      const {data,error}=await supabaseClient.from('runova_state').select('data,version').eq('id',STATE_ID).maybeSingle();
       if(error)throw error;
       if(data){
         cloudVersion=data.version;
@@ -451,8 +448,8 @@
       const operation=saveQueue.then(async()=>{
         const updatedAt=new Date().toISOString();
         const query=cloudVersion!==null
-          ?supabase.from('runova_state').update({data:snapshot,version:cloudVersion+1,updated_at:updatedAt}).eq('id',STATE_ID).eq('version',cloudVersion)
-          :supabase.from('runova_state').insert({id:STATE_ID,data:snapshot,version:0,updated_at:updatedAt});
+          ?supabaseClient.from('runova_state').update({data:snapshot,version:cloudVersion+1,updated_at:updatedAt}).eq('id',STATE_ID).eq('version',cloudVersion)
+          :supabaseClient.from('runova_state').insert({id:STATE_ID,data:snapshot,version:0,updated_at:updatedAt});
         const {data,error}=await query.select('version').maybeSingle();
         if(error)throw error;
         if(!data)throw new Error('Os dados foram alterados por outro utilizador. Actualize a página antes de voltar a guardar.');
@@ -483,14 +480,14 @@
         showApp();
       }catch(error){
         console.error('Erro ao carregar os dados da nuvem:',error.message);
-        await supabase.auth.signOut();
+        await supabaseClient.auth.signOut();
         alert(document.getElementById('login-alert'),error.message);
       }
     }
     document.getElementById('login-form').addEventListener('submit',async e=>{
       e.preventDefault();
       try{
-        const {data,error}=await supabase.auth.signInWithPassword({email:loginUserValue(),password:document.getElementById('login-pass').value});
+        const {data,error}=await supabaseClient.auth.signInWithPassword({email:loginUserValue(),password:document.getElementById('login-pass').value});
         if(error)throw error;
         await openAuthenticatedSession(data.user);
       }catch(error){
@@ -501,7 +498,7 @@
     function loginUserValue(){return document.getElementById('login-user').value.trim().toLowerCase()}
     async function restoreSession(){
       try{
-        const {data,error}=await supabase.auth.getSession();
+        const {data,error}=await supabaseClient.auth.getSession();
         if(error)throw error;
         if(data.session)await openAuthenticatedSession(data.session.user);
       }catch(error){
@@ -526,7 +523,7 @@
     }
     document.getElementById('logout').onclick=async()=>{
       try{
-        const {error}=await supabase.auth.signOut();
+        const {error}=await supabaseClient.auth.signOut();
         if(error)throw error;
         currentUser=null;
         document.getElementById('app').classList.add('hidden');
@@ -595,7 +592,7 @@
     document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.sec).classList.add('active');document.getElementById('page-title').textContent=b.textContent.replace(/^.+?\s/,'')});
 
     async function guardarCliente(novoCliente){
-      const {data,error}=await supabase.from('clientes').insert([novoCliente]).select('*').single();
+      const {data,error}=await supabaseClient.from('clientes').insert([novoCliente]).select('*').single();
       if(error){
         console.error('Erro ao gravar cliente na nuvem:',error.message);
         alert(document.getElementById('client-alert'),'Erro ao gravar na nuvem: '+error.message);
@@ -620,7 +617,7 @@
     window.removeClient=async x=>{
       if(db.creditos.some(c=>c.clientId===x&&c.balance>0.01)){window.alert('Não é possível remover cliente com crédito activo.');return}
       if(!confirm('Remover este cliente?'))return;
-      const {error}=await supabase.from('clientes').delete().eq('id',x);
+      const {error}=await supabaseClient.from('clientes').delete().eq('id',x);
       if(error){
         console.error('Erro ao remover cliente da nuvem:',error.message);
         window.alert('Erro ao remover cliente: '+error.message);
