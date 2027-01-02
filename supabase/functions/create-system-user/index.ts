@@ -102,38 +102,41 @@ Deno.serve(async (request) => {
       .maybeSingle();
     if (existingMemberError) throw existingMemberError;
     if (existingMember) {
-      if (existingMember.name !== name) {
-        return respond({ error: "Este e-mail já está associado a outro nome. Para preservar o user_id, use o mesmo e-mail e nome ou edite o utilizador existente." }, 409);
-      }
-
       const { data: existingAuth, error: existingAuthError } = await adminClient.auth.admin.getUserById(existingMember.user_id);
-      if (existingAuthError) {
-        if (existingAuthError.status === 404) {
-          return respond({ error: "O perfil existe, mas a conta Auth foi apagada. O Supabase não permite recriar a conta com o user_id antigo." }, 409);
-        }
+      if (existingAuthError && existingAuthError.status !== 404) {
         throw existingAuthError;
       }
-      if (!existingAuth.user || existingAuth.user.email?.toLowerCase() !== email) {
-        return respond({ error: "A conta Auth existente não corresponde ao e-mail do perfil; não foi alterada." }, 409);
+      if (existingAuth.user) {
+        const authChanges: { email?: string; email_confirm?: boolean; password: string; user_metadata: Record<string, unknown> } = {
+          password,
+          user_metadata: { ...existingAuth.user.user_metadata, full_name: name },
+        };
+        if (existingAuth.user.email?.toLowerCase() !== email) {
+          authChanges.email = email;
+          authChanges.email_confirm = true;
+        }
+
+        const { error: updateAuthError } = await adminClient.auth.admin.updateUserById(existingMember.user_id, authChanges);
+        if (updateAuthError) throw updateAuthError;
+
+        const { data: member, error: updateMemberError } = await callerClient.rpc("manage_runova_member", {
+          p_action: "update",
+          p_user_id: existingMember.user_id,
+          p_email: email,
+          p_name: name,
+          p_role: role,
+          p_permissions: role === "Administrador" ? adminPermissions : [...new Set(permissions)],
+        });
+        if (updateMemberError) throw updateMemberError;
+
+        return respond({ member, reused: true });
       }
 
-      const { error: updateAuthError } = await adminClient.auth.admin.updateUserById(existingMember.user_id, {
-        password,
-        user_metadata: { ...existingAuth.user.user_metadata, full_name: name },
-      });
-      if (updateAuthError) throw updateAuthError;
-
-      const { data: member, error: updateMemberError } = await callerClient.rpc("manage_runova_member", {
-        p_action: "update",
-        p_user_id: existingMember.user_id,
-        p_email: email,
-        p_name: name,
-        p_role: role,
-        p_permissions: role === "Administrador" ? adminPermissions : [...new Set(permissions)],
-      });
-      if (updateMemberError) throw updateMemberError;
-
-      return respond({ member, reused: true });
+      const { error: removeOrphanError } = await adminClient
+        .from("runova_members")
+        .delete()
+        .eq("user_id", existingMember.user_id);
+      if (removeOrphanError) throw removeOrphanError;
     }
 
     const normalizedPermissions = role === "Administrador" ? adminPermissions : [...new Set(permissions)];

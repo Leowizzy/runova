@@ -40,6 +40,16 @@ Deno.serve(async (request) => {
     const { data: authData, error: authError } = await callerClient.auth.getUser();
     if (authError || !authData.user) return respond({ error: "Sessão inválida." }, 401);
 
+    const { data: caller, error: callerError } = await adminClient
+      .from("runova_members")
+      .select("role")
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+    if (callerError) throw callerError;
+    if (caller?.role !== "Administrador") {
+      return respond({ error: "Apenas administradores podem apagar utilizadores." }, 403);
+    }
+
     let body: unknown;
     try {
       body = await request.json();
@@ -54,15 +64,25 @@ Deno.serve(async (request) => {
     if (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
       return respond({ error: "Utilizador inválido." }, 400);
     }
+    if (userId === authData.user.id) return respond({ error: "Não pode apagar a própria conta." }, 403);
 
-    const { error: revokeError } = await callerClient.rpc("manage_runova_member", {
-      p_action: "revoke",
-      p_user_id: userId,
-    });
-    if (revokeError) return respond({ error: revokeError.message }, 403);
+    const { data: member, error: memberError } = await adminClient
+      .from("runova_members")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (memberError) throw memberError;
+
+    if (member) {
+      const { error: revokeError } = await callerClient.rpc("manage_runova_member", {
+        p_action: "revoke",
+        p_user_id: userId,
+      });
+      if (revokeError) return respond({ error: revokeError.message }, 403);
+    }
 
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-    if (deleteError) {
+    if (deleteError && deleteError.status !== 404) {
       console.error("Access revoked but Auth account deletion failed:", deleteError.message);
       return respond({
         error: `O acesso à aplicação foi removido, mas a conta Auth não pôde ser apagada: ${deleteError.message}`,

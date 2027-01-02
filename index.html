@@ -770,8 +770,6 @@
         alert(document.getElementById('user-alert'),'Preencha o nome, o e-mail e uma palavra-passe temporária com pelo menos 12 caracteres.');
         return;
       }
-      const existingUser=db.users.find(u=>u.login.toLowerCase()===login);
-      if(existingUser&&existingUser.name!==name){alert(document.getElementById('user-alert'),'Este e-mail já está associado a outro nome. Use o mesmo nome para manter o user_id ou edite o utilizador existente.');return}
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
       if(permissions.length===0){
