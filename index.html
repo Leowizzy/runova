@@ -236,7 +236,7 @@
                 <div class="field"><label>E-mail da conta Supabase *</label><input id="user-login" type="email" required></div>
                 <div class="field"><label>Perfil *</label><select id="user-role"><option value="Operador">Operador</option><option value="Administrador">Administrador</option></select></div>
               </div>
-              <p class="muted" style="margin-bottom:12px">Crie a conta no Supabase Auth e adicione o UUID em <code>runova_members</code> antes do primeiro acesso.</p>
+              <p class="muted" style="margin-bottom:12px">O convite cria a conta Supabase Auth e o perfil de acesso. O utilizador recebe um e-mail para activar a conta.</p>
               <div class="field" style="margin-bottom:12px"><label>Permissões de acesso</label><div class="permissions" id="user-permissions">
                 <label><input type="checkbox" value="dashboard" checked> Painel Geral</label>
                 <label><input type="checkbox" value="clientes" checked> Clientes</label>
@@ -361,6 +361,35 @@
       }
       return data||[];
     }
+    async function carregarUtilizadores(){
+      const {data,error}=await supabase.from('runova_members').select('user_id,email,name,role,permissions').order('created_at',{ascending:true});
+      if(error)throw error;
+      return(data||[]).map(member=>({
+        user_id:member.user_id,
+        login:member.email,
+        name:member.name,
+        role:member.role,
+        permissions:member.permissions||[]
+      }));
+    }
+    async function gerirAcesso(action,payload={}){
+      const {data,error}=await supabase.functions.invoke('manage-access',{body:{action,...payload}});
+      if(error){
+        let message=error.message;
+        try{
+          const response=error.context;
+          if(response&&typeof response.json==='function'){
+            const body=await response.json();
+            if(body.error)message=body.error;
+          }
+        }catch(parseError){
+          console.error('Não foi possível ler a resposta da função de acessos:',parseError);
+        }
+        throw new Error(message);
+      }
+      if(data?.error)throw new Error(data.error);
+      return data;
+    }
     async function importarClientesAntigos(clientes){
       const existingIds=new Set(db.clientes.map(cliente=>cliente.id));
       const missing=clientes.filter(cliente=>!existingIds.has(cliente.id));
@@ -392,6 +421,7 @@
       if(data){
         cloudVersion=data.version;
         db=normalizeState(data.data);
+        db.users=await carregarUtilizadores();
         const oldClients=db.clientes;
         db.clientes=await carregarClientes();
         if(oldClients.length){
@@ -409,13 +439,13 @@
         console.error('Não foi possível ler os dados locais antigos:',error);
       }
       db=normalizeState(legacy);
+      db.users=await carregarUtilizadores();
       const oldClients=db.clientes;
       db.clientes=await carregarClientes();
       if(oldClients.length)await importarClientesAntigos(oldClients);
-      const email=user.email.toLowerCase();
-      const admin=db.users.find(item=>item.login&&item.login.toLowerCase()==='admin');
-      if(admin){admin.login=email;admin.name=admin.name||user.email;admin.role='Administrador';admin.permissions=[...allPermissions]}
-      else db.users.unshift({name:user.user_metadata?.full_name||user.email,login:email,role:'Administrador',permissions:[...allPermissions]});
+      if(!db.users.some(item=>item.login&&item.login.toLowerCase()===user.email.toLowerCase())){
+        throw new Error('Este e-mail não está autorizado na aplicação. Peça a um administrador para o convidar.');
+      }
       if(!await save())throw new Error('Não foi possível inicializar os dados na nuvem.');
       return db;
     }
@@ -423,6 +453,7 @@
       render();
       const snapshot=normalizeState(db);
       delete snapshot.clientes;
+      delete snapshot.users;
       const operation=saveQueue.then(async()=>{
         const updatedAt=new Date().toISOString();
         const query=cloudVersion!==null
@@ -706,17 +737,36 @@
       if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase())){alert(document.getElementById('user-alert'),'Já existe um utilizador com este login.');return}
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
-      db.users.push({name,login,role,permissions});if(!await save())return;e.target.reset();document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));alert(document.getElementById('user-alert'),'Perfil criado. Crie a conta no Supabase Auth e registe o UUID em runova_members.','success');
+      try{
+        const {member}=await gerirAcesso('invite',{name,email:login,role,permissions});
+        db.users.push({user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]});
+        renderUsers();
+        e.target.reset();
+        document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
+        alert(document.getElementById('user-alert'),'Convite enviado para '+login+'.','success');
+      }catch(error){
+        console.error('Erro ao convidar utilizador:',error.message);
+        alert(document.getElementById('user-alert'),'Não foi possível convidar: '+error.message);
+      }
     };
-    window.removeUser=login=>{
-      const user=db.users.find(item=>item.login===login);
-      if(user&&user.role==='Administrador'&&db.users.filter(item=>item.role==='Administrador').length===1){window.alert('Não é permitido remover o último administrador.');return}
-      if(confirm('Remover este perfil? Para revogar o acesso aos dados, remova também o UUID de runova_members e desative a conta no Supabase Auth.')){db.users=db.users.filter(u=>u.login!==login);if(currentUser&&currentUser.login===login){document.getElementById('logout').click()}save()}
+    window.removeUser=async userId=>{
+      const user=db.users.find(item=>item.user_id===userId);
+      if(!user)return;
+      if(user.user_id===currentUser?.user_id){window.alert('Não pode revogar o acesso da sua própria conta.');return}
+      if(!confirm('Revogar o acesso de '+user.login+'? A conta será removida do Supabase Auth.'))return;
+      try{
+        await gerirAcesso('revoke',{user_id:user.user_id});
+        db.users=db.users.filter(item=>item.user_id!==user.user_id);
+        renderUsers();
+      }catch(error){
+        console.error('Erro ao revogar utilizador:',error.message);
+        window.alert('Não foi possível revogar o acesso: '+error.message);
+      }
     };
-    window.openEditUser=login=>{
-      let u=db.users.find(x=>x.login===login);
+    window.openEditUser=userId=>{
+      let u=db.users.find(x=>x.user_id===userId);
       if(!u)return;
-      document.getElementById('edit-user-original-login').value=u.login;
+      document.getElementById('edit-user-original-login').value=u.user_id;
       document.getElementById('edit-user-name').value=u.name;
       document.getElementById('edit-user-login').value=u.login;
       document.getElementById('edit-user-role').value=u.role;
@@ -728,30 +778,36 @@
     document.getElementById('cancel-edit-user').onclick=closeEditUser;
     document.getElementById('edit-user-form').onsubmit=async e=>{
       e.preventDefault();
-      let original=document.getElementById('edit-user-original-login').value;
+      let userId=document.getElementById('edit-user-original-login').value;
       let login=document.getElementById('edit-user-login').value.trim().toLowerCase();
       let role=document.getElementById('edit-user-role').value;
       if(!login){alert(document.getElementById('edit-user-alert'),'Informe o login do utilizador.');return}
-      if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase()&&u.login!==original)){alert(document.getElementById('edit-user-alert'),'Este login já está em uso.');return}
-      if(currentUser&&currentUser.login===original&&login!==original){alert(document.getElementById('edit-user-alert'),'Altere o e-mail desta conta primeiro no Supabase Auth.');return}
+      const original=db.users.find(user=>user.user_id===userId);
+      if(!original)return;
+      if(login!==original.login){alert(document.getElementById('edit-user-alert'),'O e-mail da conta deve ser alterado no Supabase Auth.');return}
       let permissions=[...document.querySelectorAll('#edit-user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
-      let u=db.users.find(x=>x.login===original);
-      if(!u)return;
-      u.name=document.getElementById('edit-user-name').value.trim();
-      u.login=login;
-      u.role=role;
-      u.permissions=permissions;
-      if(currentUser&&currentUser.login===original){currentUser=u;document.getElementById('session-user').textContent=u.login}
-      if(!await save())return;
-      closeEditUser();
-      window.alert('Utilizador actualizado com sucesso.');
+      try{
+        const {member}=await gerirAcesso('update',{user_id:userId,name:document.getElementById('edit-user-name').value.trim(),email:login,role,permissions});
+        Object.assign(original,{name:member.name,role:member.role,permissions:member.permissions||[]});
+        if(currentUser?.user_id===userId){
+          currentUser=original;
+          document.getElementById('session-user').textContent=currentUser.login;
+          showApp();
+        }
+        renderUsers();
+        closeEditUser();
+        window.alert('Acessos do utilizador actualizados.');
+      }catch(error){
+        console.error('Erro ao actualizar acessos:',error.message);
+        alert(document.getElementById('edit-user-alert'),'Não foi possível actualizar: '+error.message);
+      }
     };
     function renderUsers(){
       document.getElementById('user-table').innerHTML=db.users.length?db.users.map(u=>`
         <tr><td>${escapeHtml(u.name)}</td><td><b>${escapeHtml(u.login)}</b></td><td>${escapeHtml(u.role)}</td><td>${escapeHtml((u.permissions||[]).join(', '))}</td>
-        <td><button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.login)}')">Editar</button>
-        ${u.login==='admin'?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Protegido</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.login)}')">Apagar</button>`}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
+        <td><button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.user_id)}')">Editar</button>
+        ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Revogar</button>`}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
     }
 
     document.getElementById('report-run').onclick=()=>renderReport(true);
@@ -992,7 +1048,7 @@
         const previousDb=db;
         try{
           db=normalizeState(backup);
-          if(!db.users.some(user=>user.login===currentUser.login))db.users.unshift(currentUser);
+          db.users=previousDb.users;
           await substituirClientes(db.clientes);
           if(!await save()){db=previousDb;render();return}
           window.alert('Backup restaurado com sucesso.');

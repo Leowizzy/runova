@@ -1,0 +1,2 @@
+[functions.manage-access]
+verify_jwt = true
