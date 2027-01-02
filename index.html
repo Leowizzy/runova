@@ -770,7 +770,8 @@
         alert(document.getElementById('user-alert'),'Preencha o nome, o e-mail e uma palavra-passe temporária com pelo menos 12 caracteres.');
         return;
       }
-      if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase())){alert(document.getElementById('user-alert'),'Já existe um utilizador com este login.');return}
+      const existingUser=db.users.find(u=>u.login.toLowerCase()===login);
+      if(existingUser&&existingUser.name!==name){alert(document.getElementById('user-alert'),'Este e-mail já está associado a outro nome. Use o mesmo nome para manter o user_id ou edite o utilizador existente.');return}
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
       if(permissions.length===0){
@@ -787,11 +788,14 @@
         if(!member||typeof member!=='object'||!member.user_id||!member.email){
           throw new Error('A função não devolveu os dados do utilizador criado. Verifique a implantação da função create-system-user no Supabase.');
         }
-        db.users.push({user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]});
+        const memberProfile={user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]};
+        const existingIndex=db.users.findIndex(item=>item.user_id===member.user_id);
+        if(existingIndex>=0)Object.assign(db.users[existingIndex],memberProfile);
+        else db.users.push(memberProfile);
         renderUsers();
         e.target.reset();
         document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
-        alert(document.getElementById('user-alert'),'Conta criada no Supabase e no sistema: '+login+'.','success');
+        alert(document.getElementById('user-alert'),data?.reused?'Conta existente actualizada; user_id mantido.':'Conta criada no Supabase e no sistema: '+login+'.','success');
       }catch(error){
         let message=error.message||'Erro desconhecido.';
         if(error.context instanceof Response){

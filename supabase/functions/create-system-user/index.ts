@@ -97,12 +97,43 @@ Deno.serve(async (request) => {
 
     const { data: existingMember, error: existingMemberError } = await adminClient
       .from("runova_members")
-      .select("user_id")
+      .select("user_id,email,name")
       .eq("email", email)
       .maybeSingle();
     if (existingMemberError) throw existingMemberError;
     if (existingMember) {
-      return respond({ error: "Este e-mail já está registado no sistema. Edite o utilizador existente ou apague-o antes de o criar novamente." }, 409);
+      if (existingMember.name !== name) {
+        return respond({ error: "Este e-mail já está associado a outro nome. Para preservar o user_id, use o mesmo e-mail e nome ou edite o utilizador existente." }, 409);
+      }
+
+      const { data: existingAuth, error: existingAuthError } = await adminClient.auth.admin.getUserById(existingMember.user_id);
+      if (existingAuthError) {
+        if (existingAuthError.status === 404) {
+          return respond({ error: "O perfil existe, mas a conta Auth foi apagada. O Supabase não permite recriar a conta com o user_id antigo." }, 409);
+        }
+        throw existingAuthError;
+      }
+      if (!existingAuth.user || existingAuth.user.email?.toLowerCase() !== email) {
+        return respond({ error: "A conta Auth existente não corresponde ao e-mail do perfil; não foi alterada." }, 409);
+      }
+
+      const { error: updateAuthError } = await adminClient.auth.admin.updateUserById(existingMember.user_id, {
+        password,
+        user_metadata: { ...existingAuth.user.user_metadata, full_name: name },
+      });
+      if (updateAuthError) throw updateAuthError;
+
+      const { data: member, error: updateMemberError } = await callerClient.rpc("manage_runova_member", {
+        p_action: "update",
+        p_user_id: existingMember.user_id,
+        p_email: email,
+        p_name: name,
+        p_role: role,
+        p_permissions: role === "Administrador" ? adminPermissions : [...new Set(permissions)],
+      });
+      if (updateMemberError) throw updateMemberError;
+
+      return respond({ member, reused: true });
     }
 
     const normalizedPermissions = role === "Administrador" ? adminPermissions : [...new Set(permissions)];
@@ -144,7 +175,7 @@ Deno.serve(async (request) => {
       throw memberError;
     }
 
-    return respond({ member });
+    return respond({ member, reused: false });
   } catch (error) {
     const message = error instanceof Error
       ? error.message
