@@ -101,6 +101,7 @@
         <button class="nav-btn" data-sec="caixa">🏦 Fluxo de Caixa</button>
         <button class="nav-btn" data-sec="simulador">🧮 Simulador</button>
         <button class="nav-btn" data-sec="relatorios">📑 Relatórios</button>
+        <button class="nav-btn" data-sec="actividades" id="activity-menu">📋 Actividades</button>
         <button class="nav-btn" data-sec="utilizadores" id="users-menu">🔐 Utilizadores</button>
         <button class="nav-btn" data-sec="configuracoes" id="config-menu">⚙️ Configurações</button>
         <button class="nav-btn" data-sec="backup">💾 Backup &amp; Dados</button>
@@ -222,6 +223,24 @@
             <div class="table-wrap"><table><thead><tr>
               <th>Nº da Operação</th><th>Nome do Cliente</th><th>Data de Desembolso</th><th>Montante do Desembolso</th><th>Finalidade do Crédito</th><th>Valor da Prestação</th><th>Periodicidade dos Pagamentos</th><th>Prazo de Reembolso</th><th>Taxa de Juro</th><th>Crédito em Dívida</th><th>Crédito em Atraso</th><th>Dias em Atraso</th><th>PPEs</th>
             </tr></thead><tbody id="report-table"></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="actividades" class="section">
+          <div class="card">
+            <h3>Registo de Actividades</h3>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Acesso exclusivo a administradores. Regista operações realizadas por utilizadores autenticados.</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+              <button type="button" class="btn btn-light" id="activity-refresh">Actualizar</button>
+              <button type="button" class="btn btn-primary" id="activity-pdf">Exportar página em PDF</button>
+              <span id="activity-page-status" style="font-size:12px;color:var(--muted)"></span>
+              <div style="margin-left:auto;display:flex;gap:8px">
+                <button type="button" class="btn btn-light btn-sm" id="activity-prev">Anterior</button>
+                <button type="button" class="btn btn-light btn-sm" id="activity-next">Seguinte</button>
+              </div>
+            </div>
+            <div id="activity-alert" class="alert"></div>
+            <div class="table-wrap"><table><thead><tr><th>Data e hora</th><th>Utilizador</th><th>Perfil</th><th>Actividade</th><th>Registo</th><th>Referência</th><th>Detalhes</th></tr></thead><tbody id="activity-table"></tbody></table></div>
           </div>
         </section>
 
@@ -382,6 +401,87 @@
         permissions:member.permissions||[]
       }));
     }
+    let activityPage=0;
+    let activityTotal=0;
+    const activityPageSize=100;
+    let activityRows=[];
+    async function registarAtividade(action,entity='',entityId='',details={}){
+      if(!currentUser)return false;
+      try{
+        const {error}=await supabaseClient.rpc('log_runova_activity',{
+          p_action:action,
+          p_entity:entity,
+          p_entity_id:String(entityId||''),
+          p_details:details
+        });
+        if(error)throw error;
+        return true;
+      }catch(error){
+        const message=error instanceof Error?error.message:String(error);
+        console.error('Não foi possível registar a actividade:',message);
+        window.alert('A operação foi concluída, mas não foi possível registar a actividade. Confirme se a migração de auditoria foi executada no Supabase. '+message);
+        return false;
+      }
+    }
+    async function carregarAtividades(){
+      if(currentUser?.role!=='Administrador')throw new Error('Apenas administradores podem consultar o registo de actividades.');
+      const from=activityPage*activityPageSize;
+      const {data,error,count}=await supabaseClient.from('runova_activity_logs')
+        .select('id,actor_email,actor_name,actor_role,action,entity,entity_id,details,created_at',{count:'exact'})
+        .order('created_at',{ascending:false}).order('id',{ascending:false})
+        .range(from,from+activityPageSize-1);
+      if(error)throw error;
+      activityRows=data||[];
+      activityTotal=count||0;
+      const totalPages=Math.max(1,Math.ceil(activityTotal/activityPageSize));
+      document.getElementById('activity-page-status').textContent=activityTotal
+        ?`Página ${activityPage+1} de ${totalPages} — ${activityTotal} actividades`
+        :'Sem actividades registadas.';
+      document.getElementById('activity-prev').disabled=activityPage===0;
+      document.getElementById('activity-next').disabled=activityPage+1>=totalPages;
+      document.getElementById('activity-table').innerHTML=activityRows.length?activityRows.map(row=>`
+        <tr><td>${escapeHtml(new Date(row.created_at).toLocaleString('pt-PT'))}</td><td>${escapeHtml(row.actor_name)}<br><small>${escapeHtml(row.actor_email)}</small></td>
+        <td>${escapeHtml(row.actor_role)}</td><td>${escapeHtml(row.action)}</td><td>${escapeHtml(row.entity)}</td>
+        <td>${escapeHtml(row.entity_id)}</td><td>${escapeHtml(JSON.stringify(row.details||{}))}</td></tr>`).join('')
+        :'<tr><td colspan="7" style="text-align:center">Nenhuma actividade encontrada.</td></tr>';
+      return activityRows;
+    }
+    async function actualizarActividades(){
+      try{
+        await carregarAtividades();
+        document.getElementById('activity-alert').style.display='none';
+      }catch(error){
+        console.error('Erro ao carregar actividades:',error.message);
+        activityRows=[];
+        alert(document.getElementById('activity-alert'),'Não foi possível carregar o registo: '+error.message);
+      }
+    }
+    document.getElementById('activity-refresh').onclick=()=>actualizarActividades();
+    document.getElementById('activity-prev').onclick=async()=>{
+      if(activityPage===0)return;
+      activityPage--;
+      await actualizarActividades();
+    };
+    document.getElementById('activity-next').onclick=async()=>{
+      if((activityPage+1)*activityPageSize>=activityTotal)return;
+      activityPage++;
+      await actualizarActividades();
+    };
+    document.getElementById('activity-pdf').onclick=async()=>{
+      if(currentUser?.role!=='Administrador'){window.alert('Apenas administradores podem exportar actividades.');return}
+      await actualizarActividades();
+      if(!activityRows.length)return;
+      const rows=activityRows.map(row=>`<tr>
+        <td>${escapeHtml(new Date(row.created_at).toLocaleString('pt-PT'))}</td>
+        <td>${escapeHtml(row.actor_name)}<br>${escapeHtml(row.actor_email)}</td>
+        <td>${escapeHtml(row.actor_role)}</td><td>${escapeHtml(row.action)}</td>
+        <td>${escapeHtml(row.entity)} ${escapeHtml(row.entity_id)}</td>
+        <td>${escapeHtml(JSON.stringify(row.details||{}))}</td></tr>`).join('');
+      const content=`<h2>${escapeHtml(db.config.tradingName||db.config.name)} — Registo de Actividades</h2>
+        <p>Exportado em ${escapeHtml(new Date().toLocaleString('pt-PT'))} — Página ${activityPage+1} (${activityRows.length} registos)</p>
+        <table><thead><tr><th>Data e hora</th><th>Utilizador</th><th>Perfil</th><th>Actividade</th><th>Registo</th><th>Detalhes</th></tr></thead><tbody>${rows}</tbody></table>`;
+      if(openPrintWindow('Actividades_Runova',content))void registarAtividade('Exportou actividades em PDF','Actividades',`Página ${activityPage+1}`,{registos:activityRows.length});
+    };
     async function gerirAcesso(action,payload={}){
       if(!requireAdministrator())throw new Error('Apenas administradores podem gerir utilizadores e permissões.');
       const {data,error}=await supabaseClient.rpc('manage_runova_member',{
@@ -496,6 +596,9 @@
         const found=db.users.find(item=>item.login&&item.login.toLowerCase()===user.email.toLowerCase());
         if(!found)throw new Error('Este e-mail não está autorizado na aplicação. Peça ao administrador para o adicionar.');
         currentUser=found;
+        activityPage=0;
+        activityRows=[];
+        await registarAtividade('Iniciou sessão','Sessão',currentUser.user_id);
         showApp();
       }catch(error){
         console.error('Erro ao carregar os dados da nuvem:',error.message);
@@ -534,7 +637,7 @@
       document.getElementById('welcome-banner').style.display='flex';
       let perms=currentUser.permissions||[];
       document.querySelectorAll('.nav-btn[data-sec]').forEach(b=>{
-        let restricted=b.dataset.sec==='utilizadores'||b.dataset.sec==='configuracoes';
+        let restricted=b.dataset.sec==='utilizadores'||b.dataset.sec==='configuracoes'||b.dataset.sec==='actividades';
         b.style.display=(restricted?(currentUser.role==='Administrador'):perms.includes(b.dataset.sec))?'':'none';
       });
       render();
@@ -542,6 +645,7 @@
     }
     document.getElementById('logout').onclick=async()=>{
       try{
+        await registarAtividade('Terminou sessão','Sessão',currentUser?.user_id);
         const {error}=await supabaseClient.auth.signOut();
         if(error)throw error;
         currentUser=null;
@@ -566,6 +670,7 @@
       try{
         const {error}=await supabaseClient.auth.updateUser({password:newPassword});
         if(error)throw error;
+        await registarAtividade('Alterou a palavra-passe','Conta',currentUser?.user_id);
         e.target.reset();
         closePasswordModal();
         window.alert('Palavra-passe actualizada com sucesso.');
@@ -626,10 +731,23 @@
         receiptFooter:document.getElementById('cfg-receipt-footer').value.trim()
       };
       if(!await save())return;
+      await registarAtividade('Actualizou configurações','Configurações','empresa');
       alert(document.getElementById('config-alert'),'Configurações da empresa guardadas com sucesso.','success');
     };
 
-    document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.sec).classList.add('active');document.getElementById('page-title').textContent=b.textContent.replace(/^.+?\s/,'')});
+    document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{
+      if((b.dataset.sec==='actividades'||b.dataset.sec==='utilizadores'||b.dataset.sec==='configuracoes')&&currentUser?.role!=='Administrador'){
+        window.alert('Apenas administradores podem aceder a esta secção.');
+        return;
+      }
+      document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      document.getElementById(b.dataset.sec).classList.add('active');
+      document.getElementById('page-title').textContent=b.textContent.replace(/^.+?\s/,'');
+      if(b.dataset.sec==='actividades')actualizarActividades();
+      else void registarAtividade('Acedeu à secção',b.dataset.sec,b.textContent.trim());
+    });
 
     async function guardarCliente(novoCliente){
       const {data,error}=await supabaseClient.from('clientes').insert([novoCliente]).select('*').single();
@@ -640,6 +758,7 @@
       }
       db.clientes.unshift(data);
       render();
+      await registarAtividade('Registou cliente','Cliente',data.id,{nome:data.name});
       alert(document.getElementById('client-alert'),'Cliente guardado com sucesso!','success');
       return true;
     }
@@ -665,14 +784,51 @@
       }
       db.clientes=db.clientes.filter(cliente=>cliente.id!==x);
       render();
+      await registarAtividade('Removeu cliente','Cliente',x);
     };
 
     function creditPreview(){let v=+document.getElementById('credit-value').value||0,j=+document.getElementById('credit-interest').value||0,f=+document.getElementById('credit-fee').value||0,n=+document.getElementById('credit-installments').value||1,i=v*j/100,a=v*f/100,t=v+i+a;document.getElementById('preview-interest').textContent=money(i);document.getElementById('preview-fee').textContent=money(a);document.getElementById('preview-total').textContent=money(t);document.getElementById('preview-installment').textContent=money(t/n)}
     ['credit-value','credit-interest','credit-fee','credit-installments'].forEach(x=>document.getElementById(x).oninput=creditPreview);
-    document.getElementById('credit-form').onsubmit=async e=>{e.preventDefault();let c=db.clientes.find(x=>x.id===document.getElementById('credit-client').value);if(!c){alert(document.getElementById('credit-alert'),'Seleccione um cliente válido.');return}let v=+document.getElementById('credit-value').value,j=+document.getElementById('credit-interest').value,f=+document.getElementById('credit-fee').value,n=+document.getElementById('credit-installments').value,interestValue=v*j/100,feeValue=v*f/100,total=v+interestValue+feeValue,cr={id:id('CTR',db.creditos),clientId:c.id,clientName:c.name,capital:v,interestRate:j,feeRate:f,interestValue,feeValue,total,balance:total,paid:0,installments:n,frequency:document.getElementById('credit-frequency').value,purpose:document.getElementById('credit-purpose').value.trim(),date:document.getElementById('credit-date').value,status:'Activo'};db.creditos.push(cr);db.caixa.push({id:id('CX',db.caixa),date:cr.date,type:'Saída',description:'Desembolso '+cr.id+' — '+c.name,value:v,channel:document.getElementById('credit-channel').value});if(!await save())return;generateContract(cr);alert(document.getElementById('credit-alert'),'Crédito concedido com sucesso. Contrato pronto para imprimir.','success')};
+    document.getElementById('credit-form').onsubmit=async e=>{
+      e.preventDefault();
+      let c=db.clientes.find(x=>x.id===document.getElementById('credit-client').value);
+      if(!c){alert(document.getElementById('credit-alert'),'Seleccione um cliente válido.');return}
+      let v=+document.getElementById('credit-value').value,j=+document.getElementById('credit-interest').value,f=+document.getElementById('credit-fee').value,n=+document.getElementById('credit-installments').value;
+      let interestValue=v*j/100,feeValue=v*f/100,total=v+interestValue+feeValue;
+      let cr={id:id('CTR',db.creditos),clientId:c.id,clientName:c.name,capital:v,interestRate:j,feeRate:f,interestValue,feeValue,total,balance:total,paid:0,installments:n,frequency:document.getElementById('credit-frequency').value,purpose:document.getElementById('credit-purpose').value.trim(),date:document.getElementById('credit-date').value,status:'Activo'};
+      db.creditos.push(cr);
+      db.caixa.push({id:id('CX',db.caixa),date:cr.date,type:'Saída',description:'Desembolso '+cr.id+' — '+c.name,value:v,channel:document.getElementById('credit-channel').value});
+      if(!await save())return;
+      await registarAtividade('Concedeu crédito','Crédito',cr.id,{cliente:c.name,capital:v,total,moeda:db.config.currency});
+      generateContract(cr);
+      alert(document.getElementById('credit-alert'),'Crédito concedido com sucesso. Contrato pronto para imprimir.','success');
+    };
 
-    document.getElementById('payment-form').onsubmit=async e=>{e.preventDefault();let cr=db.creditos.find(x=>x.id===document.getElementById('payment-credit').value);if(!cr){alert(document.getElementById('payment-alert'),'Seleccione um contrato activo.');return}let v=+document.getElementById('payment-value').value;if(v<0.01||v>cr.balance+0.01){alert(document.getElementById('payment-alert'),'O valor excede o saldo devedor.');return}cr.paid=+(cr.paid+v).toFixed(2);cr.balance=Math.max(0,+(cr.total-cr.paid).toFixed(2));if(cr.balance<0.01){cr.balance=0;cr.status='Liquidado'}let p={id:id('REC',db.pagamentos),date:document.getElementById('payment-date').value,creditId:cr.id,clientName:cr.clientName,method:document.getElementById('payment-method').value,value:v};db.pagamentos.push(p);db.caixa.push({id:id('CX',db.caixa),date:p.date,type:'Entrada',description:'Recebimento '+p.id+' — '+cr.id,value:v,channel:p.method});if(!await save())return;generateReceipt(p,cr);alert(document.getElementById('payment-alert'),'Pagamento registado com sucesso. Recibo pronto para imprimir.','success')};
-    document.getElementById('cash-form').onsubmit=async e=>{e.preventDefault();db.caixa.push({id:id('CX',db.caixa),date:document.getElementById('cash-date').value,type:document.getElementById('cash-type').value,description:document.getElementById('cash-description').value.trim(),value:+document.getElementById('cash-value').value,channel:'Manual'});if(await save())e.target.reset()};
+    document.getElementById('payment-form').onsubmit=async e=>{
+      e.preventDefault();
+      let cr=db.creditos.find(x=>x.id===document.getElementById('payment-credit').value);
+      if(!cr){alert(document.getElementById('payment-alert'),'Seleccione um contrato activo.');return}
+      let v=+document.getElementById('payment-value').value;
+      if(v<0.01||v>cr.balance+0.01){alert(document.getElementById('payment-alert'),'O valor excede o saldo devedor.');return}
+      cr.paid=+(cr.paid+v).toFixed(2);cr.balance=Math.max(0,+(cr.total-cr.paid).toFixed(2));
+      if(cr.balance<0.01){cr.balance=0;cr.status='Liquidado'}
+      let p={id:id('REC',db.pagamentos),date:document.getElementById('payment-date').value,creditId:cr.id,clientName:cr.clientName,method:document.getElementById('payment-method').value,value:v};
+      db.pagamentos.push(p);
+      db.caixa.push({id:id('CX',db.caixa),date:p.date,type:'Entrada',description:'Recebimento '+p.id+' — '+cr.id,value:v,channel:p.method});
+      if(!await save())return;
+      await registarAtividade('Registou pagamento','Pagamento',p.id,{contrato:cr.id,cliente:cr.clientName,valor:v,metodo:p.method,moeda:db.config.currency});
+      generateReceipt(p,cr);
+      alert(document.getElementById('payment-alert'),'Pagamento registado com sucesso. Recibo pronto para imprimir.','success');
+    };
+    document.getElementById('cash-form').onsubmit=async e=>{
+      e.preventDefault();
+      const movement={id:id('CX',db.caixa),date:document.getElementById('cash-date').value,type:document.getElementById('cash-type').value,description:document.getElementById('cash-description').value.trim(),value:+document.getElementById('cash-value').value,channel:'Manual'};
+      db.caixa.push(movement);
+      if(await save()){
+        await registarAtividade('Registou movimento de caixa','Caixa',movement.id,{tipo:movement.type,valor:movement.value,moeda:db.config.currency});
+        e.target.reset();
+      }
+    };
 
     function simulation(){let v=+document.getElementById('sim-value').value||0,j=+document.getElementById('sim-interest').value||0,f=+document.getElementById('sim-fee').value||0,n=+document.getElementById('sim-installments').value||1,i=v*j/100,a=v*f/100,t=v+i+a;document.getElementById('sim-result-interest').textContent=money(i);document.getElementById('sim-result-fee').textContent=money(a);document.getElementById('sim-result-total').textContent=money(t);document.getElementById('sim-result-installment').textContent=money(t/n)}
     ['sim-value','sim-interest','sim-fee','sim-installments'].forEach(x=>document.getElementById(x).oninput=simulation);
@@ -791,6 +947,7 @@
         if(existingIndex>=0)Object.assign(db.users[existingIndex],memberProfile);
         else db.users.push(memberProfile);
         renderUsers();
+        await registarAtividade(data?.reused?'Actualizou utilizador existente':'Criou utilizador','Utilizador',member.user_id,{email:member.email,perfil:member.role,permissoes:member.permissions||[]});
         e.target.reset();
         document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
         alert(document.getElementById('user-alert'),data?.reused?'Conta existente actualizada; user_id mantido.':'Conta criada no Supabase e no sistema: '+login+'.','success');
@@ -834,6 +991,7 @@
         if(data?.deleted_user_id!==user.user_id)throw new Error('A função não confirmou a eliminação da conta.');
         db.users=db.users.filter(item=>item.user_id!==user.user_id);
         renderUsers();
+        await registarAtividade('Apagou utilizador','Utilizador',user.user_id,{email:user.login});
         window.alert('A conta e o acesso foram apagados.');
       }catch(error){
         console.error('Erro ao apagar utilizador:',error.message);
@@ -875,6 +1033,7 @@
       try{
         const member=await gerirAcesso('update',{user_id:userId,name:document.getElementById('edit-user-name').value.trim(),email:login,role,permissions});
         Object.assign(original,{name:member.name,role:member.role,permissions:member.permissions||[]});
+        await registarAtividade('Actualizou permissões de utilizador','Utilizador',userId,{email:login,perfil:role,permissoes:permissions});
         if(currentUser?.user_id===userId){
           currentUser=original;
           document.getElementById('session-user').textContent=currentUser.login;
@@ -896,10 +1055,10 @@
         ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Apagar</button>`}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
     }
 
-    document.getElementById('report-run').onclick=()=>renderReport(true);
+    document.getElementById('report-run').onclick=()=>{if(renderReport(true))void registarAtividade('Gerou relatório','Relatório','Carteira')};
     document.getElementById('report-print').onclick=()=>{
       if(!renderReport(true))return;
-      openPrintWindow('Mapa_Carteira_BM_Runova',document.getElementById('report-printable').innerHTML);
+      if(openPrintWindow('Mapa_Carteira_BM_Runova',document.getElementById('report-printable').innerHTML))void registarAtividade('Exportou relatório em PDF','Relatório','Carteira');
     };
     document.getElementById('report-csv').onclick=()=>{
       if(!renderReport(true))return;
@@ -907,6 +1066,7 @@
         [c.id,c.clientName,formatReportDate(c.date),reportNumber(c.capital),c.purpose,reportNumber(c.installment),c.frequency,c.term,reportNumber(c.interestRate)+'%',reportNumber(c.balance),c.overdue==null?'Não informado':reportNumber(c.overdue),c.daysLate,c.ppe].map(csvCell).join(';')
       ).join('\n');
       let u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='Relatorio_Runova_'+today()+'.csv';a.click();URL.revokeObjectURL(u);
+      void registarAtividade('Exportou relatório CSV','Relatório','Carteira',{registos:window.reportCredits.length});
     };
     document.getElementById('report-xlsx').onclick=()=>{
       if(!renderReport(true))return;
@@ -914,6 +1074,7 @@
       const url=URL.createObjectURL(blob),link=document.createElement('a');
       link.href=url;link.download='Relatorio_BM_Runova_'+today()+'.xlsx';link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
+      void registarAtividade('Exportou relatório Excel','Relatório','Carteira',{registos:window.reportCredits.length});
       document.getElementById('report-status-message').textContent='Ficheiro Excel do modelo gerado com sucesso.';
     };
     function csvCell(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"'}
@@ -1121,7 +1282,7 @@
       return true;
     }
 
-    document.getElementById('export-json').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Backup_Runova_'+today()+'.json';a.click();URL.revokeObjectURL(u)};
+    document.getElementById('export-json').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Backup_Runova_'+today()+'.json';a.click();URL.revokeObjectURL(u);void registarAtividade('Exportou cópia de segurança','Backup','JSON')};
     document.getElementById('import-json').onchange=e=>{
       let f=e.target.files[0];if(!f)return;
       let r=new FileReader;
@@ -1137,6 +1298,7 @@
           db.users=previousDb.users;
           await substituirClientes(db.clientes);
           if(!await save()){db=previousDb;render();return}
+          await registarAtividade('Restaurou cópia de segurança','Backup','JSON',{clientes:db.clientes.length,creditos:db.creditos.length,pagamentos:db.pagamentos.length});
           window.alert('Backup restaurado com sucesso.');
         }catch(error){
           console.error('Erro ao restaurar backup:',error.message);
@@ -1147,9 +1309,9 @@
       };
       r.readAsText(f);
     };
-    document.getElementById('reset-db').onclick=()=>{if(confirm('Apagar todos os dados do sistema?')){let config=db.config||defaultConfig;db=empty();db.config=config;save()}};
+    document.getElementById('reset-db').onclick=async()=>{if(confirm('Apagar todos os dados do sistema?')){let config=db.config||defaultConfig;db=empty();db.config=config;if(await save())await registarAtividade('Limpou os dados operacionais','Sistema','main')}};
 
-    window.removeCredit=creditId=>{
+    window.removeCredit=async creditId=>{
       if(!currentUser||currentUser.role!=='Administrador'){
         window.alert('Apenas o administrador pode apagar uma concessão de crédito.');
         return;
@@ -1165,7 +1327,8 @@
         return !text.includes(creditId)&&![...receiptIds].some(receiptId=>text.includes(receiptId));
       });
       db.creditos=db.creditos.filter(c=>c.id!==creditId);
-      save();
+      if(!await save())return;
+      await registarAtividade('Apagou concessão de crédito','Crédito',creditId,{pagamentosRemovidos:receiptIds.size});
       window.alert('Concessão '+creditId+' apagada pelo administrador.');
     };
 

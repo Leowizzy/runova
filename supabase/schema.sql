@@ -302,3 +302,98 @@ set email = excluded.email,
     name = excluded.name,
     role = excluded.role,
     permissions = excluded.permissions;
+
+create table if not exists public.runova_activity_logs (
+  id bigint generated always as identity primary key,
+  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_email text not null,
+  actor_name text not null,
+  actor_role text not null,
+  action text not null,
+  entity text not null default '',
+  entity_id text not null default '',
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists runova_activity_logs_created_at_idx
+  on public.runova_activity_logs (created_at desc, id desc);
+create index if not exists runova_activity_logs_actor_user_id_idx
+  on public.runova_activity_logs (actor_user_id, created_at desc);
+
+alter table public.runova_activity_logs enable row level security;
+revoke all on public.runova_activity_logs from anon, authenticated;
+grant select on public.runova_activity_logs to authenticated;
+grant all on public.runova_activity_logs to service_role;
+
+create or replace function public.is_runova_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.runova_members m
+    where m.user_id = auth.uid() and m.role = 'Administrador'
+  );
+$$;
+
+revoke all on function public.is_runova_admin() from public, anon;
+grant execute on function public.is_runova_admin() to authenticated;
+
+drop policy if exists "Only administrators can read activity logs" on public.runova_activity_logs;
+create policy "Only administrators can read activity logs"
+  on public.runova_activity_logs
+  for select
+  to authenticated
+  using (public.is_runova_admin());
+
+create or replace function public.log_runova_activity(
+  p_action text,
+  p_entity text default '',
+  p_entity_id text default '',
+  p_details jsonb default '{}'::jsonb
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  actor public.runova_members%rowtype;
+  activity_id bigint;
+begin
+  select * into actor
+  from public.runova_members
+  where user_id = auth.uid();
+
+  if not found then
+    raise exception 'Apenas utilizadores autorizados podem registar actividades.';
+  end if;
+  if length(trim(coalesce(p_action, ''))) not between 1 and 100 then
+    raise exception 'Tipo de actividade inválido.';
+  end if;
+  if length(coalesce(p_entity, '')) > 80 or length(coalesce(p_entity_id, '')) > 150 then
+    raise exception 'Referência da actividade demasiado longa.';
+  end if;
+  if jsonb_typeof(coalesce(p_details, '{}'::jsonb)) <> 'object'
+     or octet_length(coalesce(p_details, '{}'::jsonb)::text) > 4000 then
+    raise exception 'Detalhes da actividade inválidos.';
+  end if;
+
+  insert into public.runova_activity_logs (
+    actor_user_id, actor_email, actor_name, actor_role, action, entity, entity_id, details
+  )
+  values (
+    actor.user_id, coalesce(actor.email, ''), actor.name, actor.role,
+    trim(p_action), coalesce(p_entity, ''), coalesce(p_entity_id, ''), coalesce(p_details, '{}'::jsonb)
+  )
+  returning id into activity_id;
+
+  return activity_id;
+end;
+$$;
+
+revoke all on function public.log_runova_activity(text, text, text, jsonb) from public, anon;
+grant execute on function public.log_runova_activity(text, text, text, jsonb) to authenticated;
