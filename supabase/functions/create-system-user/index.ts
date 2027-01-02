@@ -95,6 +95,16 @@ Deno.serve(async (request) => {
       return respond({ error: "Seleccione pelo menos uma permissão para o utilizador." }, 400);
     }
 
+    const { data: existingMember, error: existingMemberError } = await adminClient
+      .from("runova_members")
+      .select("user_id")
+      .eq("email", email)
+      .maybeSingle();
+    if (existingMemberError) throw existingMemberError;
+    if (existingMember) {
+      return respond({ error: "Este e-mail já está registado no sistema. Edite o utilizador existente ou apague-o antes de o criar novamente." }, 409);
+    }
+
     const normalizedPermissions = role === "Administrador" ? adminPermissions : [...new Set(permissions)];
     const { data: created, error: createError } = await adminClient.auth.admin.createUser({
       email,
@@ -106,6 +116,16 @@ Deno.serve(async (request) => {
       return respond({ error: createError.message }, createError.status === 422 ? 409 : 400);
     }
     if (!created.user) throw new Error("Supabase Auth não devolveu a conta criada.");
+
+    const { data: existingMembership, error: existingMembershipError } = await adminClient
+      .from("runova_members")
+      .select("user_id")
+      .eq("user_id", created.user.id)
+      .maybeSingle();
+    if (existingMembershipError) throw existingMembershipError;
+    if (existingMembership) {
+      return respond({ error: "Esta conta Auth já está associada a um utilizador do sistema." }, 409);
+    }
 
     const { data: member, error: memberError } = await adminClient
       .from("runova_members")
