@@ -793,8 +793,13 @@
         document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
         alert(document.getElementById('user-alert'),'Conta criada no Supabase e no sistema: '+login+'.','success');
       }catch(error){
-        console.error('Erro ao criar utilizador:',error.message);
-        alert(document.getElementById('user-alert'),'Não foi possível criar o utilizador: '+error.message);
+        let message=error.message||'Erro desconhecido.';
+        if(error.context instanceof Response){
+          const detail=await error.context.clone().json().catch(()=>null);
+          message=detail?.error||detail?.message||message;
+        }
+        console.error('Erro ao criar utilizador:',message);
+        alert(document.getElementById('user-alert'),'Não foi possível criar o utilizador: '+message);
       }
     };
     window.removeUser=async userId=>{
