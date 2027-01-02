@@ -126,7 +126,12 @@ Deno.serve(async (request) => {
 
     return respond({ member });
   } catch (error) {
-    console.error("create-system-user failed:", error instanceof Error ? error.message : error);
-    return respond({ error: error instanceof Error ? error.message : "Erro interno ao criar utilizador." }, 500);
+    const message = error instanceof Error
+      ? error.message
+      : error && typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? error.message
+      : "Erro interno ao criar utilizador.";
+    console.error("create-system-user failed:", message);
+    return respond({ error: message }, 500);
   }
 });
