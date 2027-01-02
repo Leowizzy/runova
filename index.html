@@ -229,14 +229,14 @@
         </section>
 
         <section id="utilizadores" class="section">
-          <div class="card"><h3>Criar Utilizador</h3><div id="user-alert" class="alert"></div>
+          <div class="card"><h3>Associar conta Supabase</h3><div id="user-alert" class="alert"></div>
             <form id="user-form">
               <div class="grid">
                 <div class="field"><label>Nome Completo *</label><input id="user-name" required></div>
                 <div class="field"><label>E-mail da conta Supabase *</label><input id="user-login" type="email" required></div>
                 <div class="field"><label>Perfil *</label><select id="user-role"><option value="Operador">Operador</option><option value="Administrador">Administrador</option></select></div>
               </div>
-              <p class="muted" style="margin-bottom:12px">O convite cria a conta Supabase Auth e o perfil de acesso. O utilizador recebe um e-mail para activar a conta.</p>
+              <p class="muted" style="margin-bottom:12px">Crie primeiro a conta em Supabase Auth. Depois, associe aqui o e-mail dessa conta ao perfil de acesso.</p>
               <div class="field" style="margin-bottom:12px"><label>Permissões de acesso</label><div class="permissions" id="user-permissions">
                 <label><input type="checkbox" value="dashboard" checked> Painel Geral</label>
                 <label><input type="checkbox" value="clientes" checked> Clientes</label>
@@ -373,21 +373,15 @@
       }));
     }
     async function gerirAcesso(action,payload={}){
-      const {data,error}=await supabase.functions.invoke('manage-access',{body:{action,...payload}});
-      if(error){
-        let message=error.message;
-        try{
-          const response=error.context;
-          if(response&&typeof response.json==='function'){
-            const body=await response.json();
-            if(body.error)message=body.error;
-          }
-        }catch(parseError){
-          console.error('Não foi possível ler a resposta da função de acessos:',parseError);
-        }
-        throw new Error(message);
-      }
-      if(data?.error)throw new Error(data.error);
+      const {data,error}=await supabase.rpc('manage_runova_member',{
+        p_action:action,
+        p_user_id:payload.user_id||null,
+        p_email:payload.email||null,
+        p_name:payload.name||null,
+        p_role:payload.role||null,
+        p_permissions:payload.permissions||[]
+      });
+      if(error)throw error;
       return data;
     }
     async function importarClientesAntigos(clientes){
@@ -738,12 +732,12 @@
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
       try{
-        const {member}=await gerirAcesso('invite',{name,email:login,role,permissions});
+        const member=await gerirAcesso('link',{name,email:login,role,permissions});
         db.users.push({user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]});
         renderUsers();
         e.target.reset();
         document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
-        alert(document.getElementById('user-alert'),'Convite enviado para '+login+'.','success');
+        alert(document.getElementById('user-alert'),'Acesso associado à conta '+login+'.','success');
       }catch(error){
         console.error('Erro ao convidar utilizador:',error.message);
         alert(document.getElementById('user-alert'),'Não foi possível convidar: '+error.message);
@@ -753,7 +747,7 @@
       const user=db.users.find(item=>item.user_id===userId);
       if(!user)return;
       if(user.user_id===currentUser?.user_id){window.alert('Não pode revogar o acesso da sua própria conta.');return}
-      if(!confirm('Revogar o acesso de '+user.login+'? A conta será removida do Supabase Auth.'))return;
+      if(!confirm('Revogar o acesso ao sistema de '+user.login+'? A conta Supabase Auth continuará activa, mas deixará de aceder a esta aplicação.'))return;
       try{
         await gerirAcesso('revoke',{user_id:user.user_id});
         db.users=db.users.filter(item=>item.user_id!==user.user_id);
@@ -788,7 +782,7 @@
       let permissions=[...document.querySelectorAll('#edit-user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
       try{
-        const {member}=await gerirAcesso('update',{user_id:userId,name:document.getElementById('edit-user-name').value.trim(),email:login,role,permissions});
+        const member=await gerirAcesso('update',{user_id:userId,name:document.getElementById('edit-user-name').value.trim(),email:login,role,permissions});
         Object.assign(original,{name:member.name,role:member.role,permissions:member.permissions||[]});
         if(currentUser?.user_id===userId){
           currentUser=original;

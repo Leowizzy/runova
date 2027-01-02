@@ -1,7 +1,8 @@
 -- Run in the Supabase SQL Editor. Only provisioned Auth users added to
 -- runova_members can access the shared application data.
+-- No Supabase CLI or Edge Function deployment is needed for this integration.
 -- Existing runova_state user profiles are migrated below. For a fresh project,
--- create the first Auth user and insert its UUID here with role Administrador.
+-- the initial administrator account must already exist in Supabase Auth.
 create table if not exists public.runova_members (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text,
@@ -73,7 +74,6 @@ create policy "Runova members can read member profiles"
 
 revoke all on public.runova_members from anon, authenticated;
 grant select on public.runova_members to authenticated;
-grant all on public.runova_members to service_role;
 
 create table if not exists public.clientes (
   id text primary key,
@@ -135,6 +135,123 @@ create policy "Runova members can update state"
 revoke all on public.runova_state from anon, authenticated;
 grant select, insert, update on public.runova_state to authenticated;
 
+create or replace function public.manage_runova_member(
+  p_action text,
+  p_user_id uuid default null,
+  p_email text default null,
+  p_name text default null,
+  p_role text default null,
+  p_permissions jsonb default '[]'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  actor_role text;
+  target public.runova_members%rowtype;
+  linked_user_id uuid;
+  normalized_email text := lower(trim(coalesce(p_email, '')));
+  normalized_permissions jsonb;
+begin
+  select m.role into actor_role
+  from public.runova_members m
+  where m.user_id = auth.uid();
+
+  if actor_role is distinct from 'Administrador' then
+    raise exception 'Apenas administradores podem gerir acessos.';
+  end if;
+
+  if p_action is null or p_action not in ('link', 'update', 'revoke') then
+    raise exception 'Acção de acesso inválida.';
+  end if;
+
+  if p_action in ('link', 'update') then
+    if length(trim(coalesce(p_name, ''))) not between 1 and 150 then
+      raise exception 'Informe um nome válido.';
+    end if;
+    if normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
+      raise exception 'Informe um e-mail válido.';
+    end if;
+    if p_role is null or p_role not in ('Administrador', 'Operador') then
+      raise exception 'Perfil de acesso inválido.';
+    end if;
+    if jsonb_typeof(coalesce(p_permissions, '[]'::jsonb)) <> 'array' then
+      raise exception 'Lista de permissões inválida.';
+    end if;
+    if exists (
+      select 1
+      from jsonb_array_elements_text(coalesce(p_permissions, '[]'::jsonb)) permission
+      where permission not in ('dashboard', 'clientes', 'creditos', 'pagamentos', 'caixa',
+        'simulador', 'relatorios', 'utilizadores', 'configuracoes', 'backup')
+    ) then
+      raise exception 'Lista de permissões inválida.';
+    end if;
+    normalized_permissions := case when p_role = 'Administrador' then
+      '["dashboard","clientes","creditos","pagamentos","caixa","simulador","relatorios","utilizadores","configuracoes","backup"]'::jsonb
+      else coalesce(p_permissions, '[]'::jsonb) end;
+  end if;
+
+  if p_action = 'link' then
+    select u.id into linked_user_id
+    from auth.users u
+    where lower(u.email) = normalized_email
+    limit 1;
+    if linked_user_id is null then
+      raise exception 'Crie primeiro esta conta em Supabase Auth e volte a associar o e-mail.';
+    end if;
+
+    insert into public.runova_members (user_id, email, name, role, permissions)
+    values (linked_user_id, normalized_email, trim(p_name), p_role, normalized_permissions)
+    returning * into target;
+    return to_jsonb(target);
+  end if;
+
+  if p_user_id is null then
+    raise exception 'Utilizador inválido.';
+  end if;
+  select m.* into target
+  from public.runova_members m
+  where m.user_id = p_user_id
+  for update;
+  if not found then
+    raise exception 'Utilizador não encontrado.';
+  end if;
+
+  if p_action = 'update' then
+    if target.email is distinct from normalized_email then
+      raise exception 'O e-mail deve ser alterado primeiro em Supabase Auth.';
+    end if;
+    if target.role = 'Administrador' and p_role <> 'Administrador' and (
+      select count(*) from public.runova_members where role = 'Administrador'
+    ) <= 1 then
+      raise exception 'Não é permitido remover o último administrador.';
+    end if;
+    update public.runova_members
+    set name = trim(p_name), role = p_role, permissions = normalized_permissions
+    where user_id = p_user_id
+    returning * into target;
+    return to_jsonb(target);
+  end if;
+
+  if target.user_id = auth.uid() then
+    raise exception 'Não pode revogar o acesso da sua própria conta.';
+  end if;
+  if target.role = 'Administrador' and (
+    select count(*) from public.runova_members where role = 'Administrador'
+  ) <= 1 then
+    raise exception 'Não é permitido remover o último administrador.';
+  end if;
+
+  delete from public.runova_members where user_id = p_user_id;
+  return to_jsonb(target);
+end;
+$$;
+
+revoke all on function public.manage_runova_member(text, uuid, text, text, text, jsonb) from public, anon;
+grant execute on function public.manage_runova_member(text, uuid, text, text, text, jsonb) to authenticated;
+
 create unique index if not exists runova_members_email_lower_idx
   on public.runova_members (lower(email))
   where email is not null;
@@ -162,9 +279,23 @@ cross join lateral jsonb_array_elements(coalesce(s.data->'users', '[]'::jsonb)) 
 where lower(profiles.profile->>'login') = lower(u.email)
 on conflict (user_id) do nothing;
 
--- Example first-admin bootstrap (replace the e-mail and display name):
--- insert into public.runova_members (user_id, email, name, role, permissions)
--- select id, email, 'Administrador Principal', 'Administrador',
---        '["dashboard","clientes","creditos","pagamentos","caixa","simulador","relatorios","utilizadores","configuracoes","backup"]'::jsonb
--- from auth.users where lower(email) = lower('admin@example.com')
--- on conflict (user_id) do update set role = 'Administrador';
+do $$
+begin
+  if not exists (
+    select 1 from auth.users where lower(email) = lower('admin@runova.co.mz')
+  ) then
+    raise exception 'Crie admin@runova.co.mz em Supabase Auth antes de executar esta migração.';
+  end if;
+end
+$$;
+
+insert into public.runova_members (user_id, email, name, role, permissions)
+select id, email, 'Administrador Runova', 'Administrador',
+       '["dashboard","clientes","creditos","pagamentos","caixa","simulador","relatorios","utilizadores","configuracoes","backup"]'::jsonb
+from auth.users
+where lower(email) = lower('admin@runova.co.mz')
+on conflict (user_id) do update
+set email = excluded.email,
+    name = excluded.name,
+    role = excluded.role,
+    permissions = excluded.permissions;
