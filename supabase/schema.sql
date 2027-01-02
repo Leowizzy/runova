@@ -74,6 +74,7 @@ create policy "Runova members can read member profiles"
 
 revoke all on public.runova_members from anon, authenticated;
 grant select on public.runova_members to authenticated;
+grant all on public.runova_members to service_role;
 
 create table if not exists public.clientes (
   id text primary key,

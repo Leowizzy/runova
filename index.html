@@ -105,7 +105,7 @@
         <button class="nav-btn" data-sec="configuracoes" id="config-menu">⚙️ Configurações</button>
         <button class="nav-btn" data-sec="backup">💾 Backup &amp; Dados</button>
       </nav>
-      <div class="sidebar-footer">Sessão: <b id="session-user">admin</b><br><button class="btn btn-danger btn-sm" id="logout" style="margin-top:8px;width:100%">Sair</button></div>
+      <div class="sidebar-footer">Sessão: <b id="session-user">admin</b><br><button class="btn btn-light btn-sm" id="open-password-modal" style="margin-top:8px;width:100%">Alterar palavra-passe</button><button class="btn btn-danger btn-sm" id="logout" style="margin-top:8px;width:100%">Sair</button></div>
     </aside>
     <main>
       <header><h2 id="page-title">Painel Geral</h2><span id="clock" style="color:var(--muted);font-size:13px"></span></header>
@@ -226,14 +226,15 @@
         </section>
 
         <section id="utilizadores" class="section">
-          <div class="card"><h3>Associar conta Supabase</h3><div id="user-alert" class="alert"></div>
+          <div class="card"><h3>Criar utilizador</h3><div id="user-alert" class="alert"></div>
             <form id="user-form">
               <div class="grid">
                 <div class="field"><label>Nome Completo *</label><input id="user-name" required></div>
-                <div class="field"><label>E-mail da conta Supabase *</label><input id="user-login" type="email" required></div>
+                <div class="field"><label>E-mail *</label><input id="user-login" type="email" required></div>
+                <div class="field"><label>Palavra-passe temporária *</label><input id="user-password" type="password" minlength="12" autocomplete="new-password" required></div>
                 <div class="field"><label>Perfil *</label><select id="user-role"><option value="Operador">Operador</option><option value="Administrador">Administrador</option></select></div>
               </div>
-              <p class="muted" style="margin-bottom:12px">Crie primeiro a conta em Supabase Auth. Depois, associe aqui o e-mail dessa conta ao perfil de acesso.</p>
+              <p class="muted" style="margin-bottom:12px">A conta será criada no Supabase Auth. Entregue a palavra-passe temporária ao utilizador por um canal seguro; poderá alterá-la após iniciar sessão.</p>
               <div class="field" style="margin-bottom:12px"><label>Permissões de acesso</label><div class="permissions" id="user-permissions">
                 <label><input type="checkbox" value="dashboard" checked> Painel Geral</label>
                 <label><input type="checkbox" value="clientes" checked> Clientes</label>
@@ -322,6 +323,18 @@
           <label><input type="checkbox" value="backup"> Backup</label>
         </div></div>
         <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-light" id="cancel-edit-user">Cancelar</button><button type="submit" class="btn btn-primary">Guardar Alterações</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="password-modal">
+    <div class="modal-box">
+      <div class="modal-header"><h3>Alterar palavra-passe</h3><button type="button" class="btn btn-light btn-sm" id="close-password-modal">X</button></div>
+      <div id="password-alert" class="alert"></div>
+      <form id="password-form">
+        <div class="field" style="margin-bottom:12px"><label>Nova palavra-passe *</label><input id="new-password" type="password" minlength="12" autocomplete="new-password" required></div>
+        <div class="field" style="margin-bottom:14px"><label>Confirmar palavra-passe *</label><input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></div>
+        <button class="btn btn-primary">Actualizar palavra-passe</button>
       </form>
     </div>
   </div>
@@ -534,6 +547,27 @@
       }
     };
     document.getElementById('close-welcome').onclick=()=>{document.getElementById('welcome-banner').style.display='none'};
+    document.getElementById('open-password-modal').onclick=()=>document.getElementById('password-modal').classList.add('open');
+    function closePasswordModal(){document.getElementById('password-modal').classList.remove('open')}
+    document.getElementById('close-password-modal').onclick=closePasswordModal;
+    document.getElementById('password-form').onsubmit=async e=>{
+      e.preventDefault();
+      const newPassword=document.getElementById('new-password').value;
+      if(newPassword!==document.getElementById('confirm-password').value){
+        alert(document.getElementById('password-alert'),'As palavras-passe não coincidem.');
+        return;
+      }
+      try{
+        const {error}=await supabaseClient.auth.updateUser({password:newPassword});
+        if(error)throw error;
+        e.target.reset();
+        closePasswordModal();
+        window.alert('Palavra-passe actualizada com sucesso.');
+      }catch(error){
+        console.error('Erro ao alterar palavra-passe:',error.message);
+        alert(document.getElementById('password-alert'),'Não foi possível alterar a palavra-passe: '+error.message);
+      }
+    };
 
     function renderConfig(){
       let c=db.config||defaultConfig;
@@ -729,15 +763,20 @@
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
       if(role==='Administrador')permissions=[...allPermissions];
       try{
-        const member=await gerirAcesso('link',{name,email:login,role,permissions});
+        const {data,error}=await supabaseClient.functions.invoke('create-system-user',{
+          body:{name,email:login,password:document.getElementById('user-password').value,role,permissions}
+        });
+        if(error)throw error;
+        if(data?.error)throw new Error(data.error);
+        const member=data.member;
         db.users.push({user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]});
         renderUsers();
         e.target.reset();
         document.querySelectorAll('#user-permissions input').forEach((x,i)=>x.checked=[1,2,3,5].includes(i));
-        alert(document.getElementById('user-alert'),'Acesso associado à conta '+login+'.','success');
+        alert(document.getElementById('user-alert'),'Conta criada no Supabase e no sistema: '+login+'.','success');
       }catch(error){
-        console.error('Erro ao convidar utilizador:',error.message);
-        alert(document.getElementById('user-alert'),'Não foi possível convidar: '+error.message);
+        console.error('Erro ao criar utilizador:',error.message);
+        alert(document.getElementById('user-alert'),'Não foi possível criar o utilizador: '+error.message);
       }
     };
     window.removeUser=async userId=>{

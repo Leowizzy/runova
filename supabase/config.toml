@@ -1,0 +1,2 @@
+[functions.create-system-user]
+verify_jwt = true
