@@ -1,6 +1,5 @@
 -- Run in the Supabase SQL Editor. Only provisioned Auth users added to
 -- runova_members can access the shared application data.
--- No Supabase CLI or Edge Function deployment is needed for this integration.
 -- Existing runova_state user profiles are migrated below. For a fresh project,
 -- the initial administrator account must already exist in Supabase Auth.
 create table if not exists public.runova_members (

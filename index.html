@@ -802,16 +802,25 @@
       const user=db.users.find(item=>item.user_id===userId);
       if(!user)return;
       if(user.user_id===currentUser?.user_id){window.alert('Não pode apagar a própria conta.');return}
+      if(typeof user.user_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.user_id)){
+        window.alert('Não foi possível apagar: o identificador do utilizador não é um UUID válido.');
+        return;
+      }
       if(!confirm('Apagar permanentemente a conta Supabase Auth e o acesso de '+user.login+'? Esta acção não pode ser desfeita.'))return;
       try{
         const {data,error}=await supabaseClient.functions.invoke('delete-system-user',{
           body:{user_id:user.user_id}
         });
         if(error){
-          const detail=error.context instanceof Response?await error.context.json().catch(()=>null):null;
-          throw new Error(detail?.error||error.message);
+          let message=error.message;
+          if(error.context instanceof Response){
+            const detail=await error.context.clone().json().catch(()=>null);
+            message=detail?.error||detail?.message||message;
+          }
+          throw new Error(message);
         }
         if(data?.error)throw new Error(data.error);
+        if(data?.deleted_user_id!==user.user_id)throw new Error('A função não confirmou a eliminação da conta.');
         db.users=db.users.filter(item=>item.user_id!==user.user_id);
         renderUsers();
         window.alert('A conta e o acesso foram apagados.');
