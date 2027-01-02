@@ -220,7 +220,10 @@ begin
   end if;
 
   if p_action = 'update' then
-    if target.email is distinct from normalized_email then
+    if lower(target.email) is distinct from normalized_email and not exists (
+      select 1 from auth.users u
+      where u.id = p_user_id and lower(u.email) = normalized_email
+    ) then
       raise exception 'O e-mail deve ser alterado primeiro em Supabase Auth.';
     end if;
     if target.role = 'Administrador' and p_role <> 'Administrador' and (
@@ -229,7 +232,7 @@ begin
       raise exception 'Não é permitido remover o último administrador.';
     end if;
     update public.runova_members
-    set name = trim(p_name), role = p_role, permissions = normalized_permissions
+    set email = normalized_email, name = trim(p_name), role = p_role, permissions = normalized_permissions
     where user_id = p_user_id
     returning * into target;
     return to_jsonb(target);

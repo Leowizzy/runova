@@ -153,12 +153,32 @@ Deno.serve(async (request) => {
 
     const { data: existingMembership, error: existingMembershipError } = await adminClient
       .from("runova_members")
-      .select("user_id")
+      .select("user_id,email,name")
       .eq("user_id", created.user.id)
       .maybeSingle();
     if (existingMembershipError) throw existingMembershipError;
     if (existingMembership) {
-      return respond({ error: "Esta conta Auth já está associada a um utilizador do sistema." }, 409);
+      if (created.user.email?.toLowerCase() !== email) {
+        return respond({ error: "Esta conta Auth já está associada a outro e-mail." }, 409);
+      }
+
+      const { error: updateAuthError } = await adminClient.auth.admin.updateUserById(existingMembership.user_id, {
+        password,
+        user_metadata: { ...created.user.user_metadata, full_name: name },
+      });
+      if (updateAuthError) throw updateAuthError;
+
+      const { data: member, error: updateMemberError } = await callerClient.rpc("manage_runova_member", {
+        p_action: "update",
+        p_user_id: existingMembership.user_id,
+        p_email: email,
+        p_name: name,
+        p_role: role,
+        p_permissions: role === "Administrador" ? adminPermissions : [...new Set(permissions)],
+      });
+      if (updateMemberError) throw updateMemberError;
+
+      return respond({ member, reused: true });
     }
 
     const { data: member, error: memberError } = await adminClient
