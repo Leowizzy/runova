@@ -768,7 +768,10 @@
         });
         if(error)throw error;
         if(data?.error)throw new Error(data.error);
-        const member=data.member;
+        const member=data?.member??data;
+        if(!member||typeof member!=='object'||!member.user_id||!member.email){
+          throw new Error('A função não devolveu os dados do utilizador criado. Verifique a implantação da função create-system-user no Supabase.');
+        }
         db.users.push({user_id:member.user_id,login:member.email,name:member.name,role:member.role,permissions:member.permissions||[]});
         renderUsers();
         e.target.reset();
