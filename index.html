@@ -383,6 +383,7 @@
       }));
     }
     async function gerirAcesso(action,payload={}){
+      if(!requireAdministrator())throw new Error('Apenas administradores podem gerir utilizadores e permissões.');
       const {data,error}=await supabaseClient.rpc('manage_runova_member',{
         p_action:action,
         p_user_id:payload.user_id||null,
@@ -393,6 +394,11 @@
       });
       if(error)throw error;
       return data;
+    }
+    function requireAdministrator(){
+      if(currentUser?.role==='Administrador')return true;
+      window.alert('Apenas administradores podem gerir utilizadores e permissões.');
+      return false;
     }
     async function importarClientesAntigos(clientes){
       const existingIds=new Set(db.clientes.map(cliente=>cliente.id));
@@ -758,6 +764,7 @@
 
     document.getElementById('user-form').onsubmit=async e=>{
       e.preventDefault();
+      if(!requireAdministrator())return;
       let name=document.getElementById('user-name').value.trim(),login=document.getElementById('user-login').value.trim().toLowerCase(),role=document.getElementById('user-role').value;
       if(db.users.some(u=>u.login.toLowerCase()==login.toLowerCase())){alert(document.getElementById('user-alert'),'Já existe um utilizador com este login.');return}
       let permissions=[...document.querySelectorAll('#user-permissions input:checked')].map(x=>x.value);
@@ -783,6 +790,7 @@
       }
     };
     window.removeUser=async userId=>{
+      if(!requireAdministrator())return;
       const user=db.users.find(item=>item.user_id===userId);
       if(!user)return;
       if(user.user_id===currentUser?.user_id){window.alert('Não pode revogar o acesso da sua própria conta.');return}
@@ -797,6 +805,7 @@
       }
     };
     window.openEditUser=userId=>{
+      if(!requireAdministrator())return;
       let u=db.users.find(x=>x.user_id===userId);
       if(!u)return;
       document.getElementById('edit-user-original-login').value=u.user_id;
@@ -811,6 +820,7 @@
     document.getElementById('cancel-edit-user').onclick=closeEditUser;
     document.getElementById('edit-user-form').onsubmit=async e=>{
       e.preventDefault();
+      if(!requireAdministrator())return;
       let userId=document.getElementById('edit-user-original-login').value;
       let login=document.getElementById('edit-user-login').value.trim().toLowerCase();
       let role=document.getElementById('edit-user-role').value;
@@ -837,10 +847,11 @@
       }
     };
     function renderUsers(){
+      const canManage=currentUser?.role==='Administrador';
       document.getElementById('user-table').innerHTML=db.users.length?db.users.map(u=>`
         <tr><td>${escapeHtml(u.name)}</td><td><b>${escapeHtml(u.login)}</b></td><td>${escapeHtml(u.role)}</td><td>${escapeHtml((u.permissions||[]).join(', '))}</td>
-        <td><button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.user_id)}')">Editar</button>
-        ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Revogar</button>`}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
+        <td>${canManage?`<button class="btn btn-light btn-sm" onclick="openEditUser('${escapeHtml(u.user_id)}')">Editar</button>
+        ${u.user_id===currentUser?.user_id?'<button class="btn btn-light btn-sm" disabled style="margin-left:5px">Sessão actual</button>':`<button class="btn btn-danger btn-sm" style="margin-left:5px" onclick="removeUser('${escapeHtml(u.user_id)}')">Revogar</button>`}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center">Nenhum utilizador.</td></tr>';
     }
 
     document.getElementById('report-run').onclick=()=>renderReport(true);
